@@ -6,6 +6,7 @@ from deeplearn_utils import (
     accuracy,
     balanced_accuracy,
     confusion_matrix,
+    cohen_kappa,
     macro_f1,
     matthews_correlation,
     mean_iou,
@@ -59,6 +60,30 @@ def test_binary_metrics_are_zero_when_positive_class_is_absent():
 
 def test_macro_f1_averages_all_observed_classes():
     assert macro_f1([0, 0, 1, 1], [0, 1, 1, 1]) == pytest.approx(11 / 15)
+
+
+def test_cohen_kappa_is_one_for_perfect_predictions():
+    labels = [0, 1, 2, 0, 1, 2]
+    assert cohen_kappa(labels, labels) == pytest.approx(1.0)
+
+
+def test_cohen_kappa_is_zero_for_chance_level_binary_agreement():
+    assert cohen_kappa([0, 0, 1, 1], [0, 1, 0, 1]) == pytest.approx(0.0)
+
+
+def test_cohen_kappa_weighted_modes_reward_nearby_ordinal_errors():
+    actual = [0, 1, 2, 2]
+    predicted = [1, 1, 1, 2]
+    assert cohen_kappa(actual, predicted, weights="linear") > cohen_kappa(actual, predicted)
+    assert cohen_kappa(actual, predicted, weights="quadratic") >= cohen_kappa(actual, predicted, weights="linear")
+
+
+def test_cohen_kappa_validates_weight_mode_and_degenerate_inputs():
+    with pytest.raises(ValueError, match="weights"):
+        cohen_kappa([0, 1], [0, 1], weights="bad")
+    assert cohen_kappa([1, 1], [1, 1]) == pytest.approx(0.0)
+    with pytest.raises(ValueError, match="same length"):
+        cohen_kappa([0], [0, 1])
 
 
 def test_matthews_correlation_is_one_for_perfect_predictions():

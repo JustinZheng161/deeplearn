@@ -167,6 +167,51 @@ def balanced_accuracy(y_true: Sequence[Any], y_pred: Sequence[Any]) -> float:
     return sum(recalls) / len(recalls)
 
 
+def cohen_kappa(
+    y_true: Sequence[Any], y_pred: Sequence[Any], *, weights: str | None = None
+) -> float:
+    """Return Cohen's kappa, optionally with linear or quadratic weights.
+
+    Kappa measures agreement beyond the chance agreement implied by the two
+    label marginals. Weighted modes treat nearby ordinal classes as less wrong
+    than distant classes. A zero expected-disagreement denominator returns 0.0.
+    """
+    actual, predicted = _validate_pair(y_true, y_pred)
+    if weights not in {None, "linear", "quadratic"}:
+        raise ValueError("weights must be None, 'linear', or 'quadratic'")
+    classes: list[Any] = []
+    for value in [*actual, *predicted]:
+        if value not in classes:
+            classes.append(value)
+    index = {label: position for position, label in enumerate(classes)}
+    matrix = [[0 for _ in classes] for _ in classes]
+    for target, guess in zip(actual, predicted):
+        matrix[index[target]][index[guess]] += 1
+    class_count = len(classes)
+    denominator = max(class_count - 1, 1)
+
+    def agreement(row: int, column: int) -> float:
+        if weights is None:
+            return 1.0 if row == column else 0.0
+        distance = abs(row - column) / denominator
+        return 1.0 - (distance if weights == "linear" else distance * distance)
+
+    total = len(actual)
+    row_totals = [sum(row) for row in matrix]
+    column_totals = [sum(matrix[row][column] for row in range(class_count)) for column in range(class_count)]
+    observed = sum(
+        agreement(row, column) * matrix[row][column]
+        for row in range(class_count)
+        for column in range(class_count)
+    ) / total
+    expected = sum(
+        agreement(row, column) * row_totals[row] * column_totals[column]
+        for row in range(class_count)
+        for column in range(class_count)
+    ) / (total * total)
+    return (observed - expected) / (1.0 - expected) if expected < 1.0 else 0.0
+
+
 def matthews_correlation(y_true: Sequence[Any], y_pred: Sequence[Any]) -> float:
     """Return the multiclass Matthews correlation coefficient.
 

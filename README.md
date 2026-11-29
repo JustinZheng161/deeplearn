@@ -545,12 +545,13 @@ r2 = r2_score(targets, predictions)
 
 ## Classification metrics
 
-The dependency-free metrics module provides `accuracy`, `balanced_accuracy`, `confusion_matrix`, `precision_recall_f1`, `macro_f1`, `matthews_correlation`, and `top_k_accuracy`. They accept ordinary Python sequences, validate shapes and labels, and return JSON-friendly values for experiment reports. `balanced_accuracy` weights each observed class equally, which is useful for imbalanced validation sets.
+The dependency-free metrics module provides `accuracy`, `balanced_accuracy`, `cohen_kappa`, `confusion_matrix`, `precision_recall_f1`, `macro_f1`, `matthews_correlation`, and `top_k_accuracy`. They accept ordinary Python sequences, validate shapes and labels, and return JSON-friendly values for experiment reports. `balanced_accuracy` weights each observed class equally, which is useful for imbalanced validation sets.
 
 ```python
-from deeplearn_utils import macro_f1, matthews_correlation, top_k_accuracy
+from deeplearn_utils import cohen_kappa, macro_f1, matthews_correlation, top_k_accuracy
 f1 = macro_f1([0, 1, 1], [0, 1, 0])
 mcc = matthews_correlation([0, 1, 1], [0, 1, 0])
+kappa = cohen_kappa([0, 1, 2], [0, 1, 1], weights="quadratic")
 top1 = top_k_accuracy([0, 1], [[0.8, 0.2], [0.4, 0.6]])
 ```
 
