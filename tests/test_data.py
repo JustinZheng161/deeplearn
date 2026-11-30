@@ -97,3 +97,29 @@ def test_class_balanced_weights_validates_power(power):
 
     with pytest.raises((TypeError, ValueError)):
         class_balanced_weights([0, 1], power=power)
+
+
+def test_weighted_sample_indices_is_reproducible_and_allows_replacement():
+    from deeplearn_utils import weighted_sample_indices
+
+    first = weighted_sample_indices([0.0, 1.0, 0.0], 5, seed=4)
+    assert first == [1] * 5
+    assert first == weighted_sample_indices([0.0, 1.0, 0.0], 5, seed=4)
+
+
+def test_weighted_sample_indices_without_replacement_returns_unique_items():
+    from deeplearn_utils import weighted_sample_indices
+
+    result = weighted_sample_indices([1.0, 2.0, 3.0], 3, seed=9, replacement=False)
+    assert sorted(result) == [0, 1, 2]
+
+
+@pytest.mark.parametrize(
+    ("weights", "count", "replacement"),
+    [([], 1, True), ([0.0, 0.0], 1, True), ([1.0], 0, True), ([1.0], 2, False), ([1.0, 0.0], 2, False)],
+)
+def test_weighted_sample_indices_validates_sampling_requests(weights, count, replacement):
+    from deeplearn_utils import weighted_sample_indices
+
+    with pytest.raises(ValueError):
+        weighted_sample_indices(weights, count, replacement=replacement)

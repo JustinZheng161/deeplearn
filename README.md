@@ -59,6 +59,16 @@ from deeplearn_utils import stratified_split
 train_indices, validation_indices = stratified_split(labels, validation_fraction=0.2, seed=42)
 ```
 
+`weighted_sample_indices` creates reproducible weighted dataset samples for
+imbalanced training. Enable replacement for oversampling minority examples;
+disable it when each selected item must be unique:
+
+```python
+from deeplearn_utils import weighted_sample_indices
+
+indices = weighted_sample_indices(sample_weights, sample_count=len(labels), seed=42)
+```
+
 ## Retrieval ranking metrics
 
 For embedding retrieval, `precision_at_k` measures the fraction of top-k results that are relevant, while `ndcg_at_k` rewards relevant results appearing earlier in the ranking. Both complement the existing recall, mean average precision, and mean reciprocal rank helpers:

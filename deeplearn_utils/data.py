@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import random
 from collections.abc import Sequence
 from typing import Any
@@ -85,6 +86,56 @@ def class_balanced_weights(labels: Sequence[Any], *, power: float = 1.0) -> list
         raw.append(counts[label] ** (-float(power)))
     mean = sum(raw) / len(raw)
     return [weight / mean for weight in raw]
+
+
+def weighted_sample_indices(
+    weights: Sequence[float], sample_count: int, *, seed: int | None = None,
+    replacement: bool = True
+) -> list[int]:
+    """Sample dataset indices according to non-negative per-item weights.
+
+    Sampling uses a local RNG for reproducibility. With replacement, repeated
+    indices are allowed and ``sample_count`` may exceed the dataset size. In
+    without-replacement mode each item appears at most once and the requested
+    count cannot exceed the number of weights.
+    """
+    if isinstance(weights, (str, bytes)):
+        raise TypeError("weights must be a numeric sequence")
+    values = list(weights)
+    if not values:
+        raise ValueError("weights must not be empty")
+    for weight in values:
+        if isinstance(weight, bool) or not isinstance(weight, (int, float)):
+            raise TypeError("weights must contain numbers")
+        if not math.isfinite(weight) or weight < 0:
+            raise ValueError("weights must be finite and non-negative")
+    if not any(values):
+        raise ValueError("at least one weight must be positive")
+    if isinstance(sample_count, bool) or not isinstance(sample_count, int):
+        raise TypeError("sample_count must be an integer")
+    if sample_count < 1:
+        raise ValueError("sample_count must be positive")
+    if not isinstance(replacement, bool):
+        raise TypeError("replacement must be a boolean")
+    if not replacement and sample_count > len(values):
+        raise ValueError("sample_count cannot exceed the number of weights without replacement")
+    if not replacement and sample_count > sum(weight > 0 for weight in values):
+        raise ValueError("without-replacement sampling needs enough positive weights")
+    if seed is not None and (isinstance(seed, bool) or not isinstance(seed, int)):
+        raise TypeError("seed must be an integer or None")
+    rng = random.Random(seed)
+    indices = list(range(len(values)))
+    if replacement:
+        return rng.choices(indices, weights=[float(value) for value in values], k=sample_count)
+    selected: list[int] = []
+    remaining = [float(value) for value in values]
+    for _ in range(sample_count):
+        choice = rng.choices(indices, weights=remaining, k=1)[0]
+        selected.append(choice)
+        position = indices.index(choice)
+        indices.pop(position)
+        remaining.pop(position)
+    return selected
 
 
 def stratified_kfold(
