@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from deeplearn_utils import binary_focal_loss, dice_coefficient, dice_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
+from deeplearn_utils import binary_focal_loss, dice_coefficient, dice_loss, focal_tversky_loss, focal_tversky_loss_batch, multiclass_focal_loss, multiclass_focal_loss_with_logits
 
 
 def test_binary_focal_loss_is_lower_for_confident_correct_predictions():
@@ -29,6 +29,25 @@ def test_multiclass_focal_logits_is_stable_and_matches_probability_form():
     expected = multiclass_focal_loss([0, 1], probabilities)
     assert multiclass_focal_loss_with_logits([0, 1], logits) == pytest.approx(expected)
     assert math.isfinite(multiclass_focal_loss_with_logits([0], [[1000.0, 0.0]]))
+
+
+def test_focal_tversky_loss_focuses_on_poor_masks_and_has_batch_mean():
+    targets = [1, 1, 0, 0]
+    confident = [0.95, 0.9, 0.05, 0.1]
+    uncertain = [0.6, 0.4, 0.4, 0.5]
+    assert focal_tversky_loss(targets, confident) < focal_tversky_loss(targets, uncertain)
+    expected = focal_tversky_loss(targets, confident, gamma=1.0)
+    assert focal_tversky_loss_batch([targets, targets], [confident, confident], gamma=1.0) == pytest.approx(expected)
+    assert focal_tversky_loss([1, 0], [1, 0], smooth=0) == pytest.approx(0.0)
+
+
+def test_focal_tversky_validates_gamma_and_batch_alignment():
+    with pytest.raises(ValueError):
+        focal_tversky_loss([1], [0.5], gamma=0)
+    with pytest.raises(TypeError):
+        focal_tversky_loss([1], [0.5], gamma=True)
+    with pytest.raises(ValueError, match="batch size"):
+        focal_tversky_loss_batch([[1]], [[0.5], [0.2]])
 
 
 def test_dice_coefficient_and_loss_are_complements():

@@ -532,6 +532,14 @@ from deeplearn_utils import tversky_loss
 loss = tversky_loss(mask, predicted_mask, alpha=0.3, beta=0.7)
 ```
 
+`focal_tversky_loss` raises the Tversky error to a configurable `gamma`, focusing optimization on poorly predicted foreground masks while retaining separate false-positive and false-negative weights. The batch variant averages flattened-mask losses:
+
+```python
+from deeplearn_utils import focal_tversky_loss_batch
+
+loss = focal_tversky_loss_batch(masks, predicted_masks, alpha=0.3, beta=0.7, gamma=1.33)
+```
+
 ## Regression losses
 
 `huber_loss` combines a quadratic penalty for small errors with a linear penalty for large errors, making it useful when regression data contains outliers. `huber_loss_batch` returns the mean over a batch:

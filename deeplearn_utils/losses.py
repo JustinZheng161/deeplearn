@@ -161,6 +161,53 @@ def tversky_loss(
     return 1.0 - tversky_index(targets, probabilities, alpha=alpha, beta=beta, smooth=smooth)
 
 
+def focal_tversky_loss(
+    targets: Sequence[float],
+    probabilities: Sequence[float],
+    *,
+    alpha: float = 0.5,
+    beta: float = 0.5,
+    gamma: float = 1.33,
+    smooth: float = 1.0,
+) -> float:
+    """Return focal Tversky loss for imbalanced binary segmentation.
+
+    Raising ``1 - Tversky`` to ``gamma`` focuses optimization on poorly
+    predicted masks while ``alpha`` and ``beta`` control false-positive and
+    false-negative penalties.
+    """
+    if isinstance(gamma, bool) or not isinstance(gamma, (int, float)):
+        raise TypeError("gamma must be a number")
+    if not math.isfinite(gamma) or gamma <= 0:
+        raise ValueError("gamma must be positive and finite")
+    return (1.0 - tversky_index(
+        targets, probabilities, alpha=alpha, beta=beta, smooth=smooth
+    )) ** float(gamma)
+
+
+def focal_tversky_loss_batch(
+    targets: Sequence[Sequence[float]],
+    probabilities: Sequence[Sequence[float]],
+    *,
+    alpha: float = 0.5,
+    beta: float = 0.5,
+    gamma: float = 1.33,
+    smooth: float = 1.0,
+) -> float:
+    """Return mean focal Tversky loss across a batch of flattened masks."""
+    if isinstance(targets, (str, bytes)) or isinstance(probabilities, (str, bytes)):
+        raise TypeError("targets and probabilities must be sequences of masks")
+    target_rows, probability_rows = list(targets), list(probabilities)
+    if not target_rows or not probability_rows:
+        raise ValueError("targets and probabilities must not be empty")
+    if len(target_rows) != len(probability_rows):
+        raise ValueError("targets and probabilities must have the same batch size")
+    losses = [focal_tversky_loss(
+        target, prediction, alpha=alpha, beta=beta, gamma=gamma, smooth=smooth
+    ) for target, prediction in zip(target_rows, probability_rows)]
+    return sum(losses) / len(losses)
+
+
 def dice_loss(
     targets: Sequence[float], probabilities: Sequence[float], *, smooth: float = 1.0
 ) -> float:
@@ -172,6 +219,8 @@ __all__ = [
     "binary_focal_loss",
     "dice_coefficient",
     "dice_loss",
+    "focal_tversky_loss",
+    "focal_tversky_loss_batch",
     "multiclass_focal_loss",
     "multiclass_focal_loss_with_logits",
     "tversky_index",
