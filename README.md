@@ -540,6 +540,16 @@ from deeplearn_utils import focal_tversky_loss_batch
 loss = focal_tversky_loss_batch(masks, predicted_masks, alpha=0.3, beta=0.7, gamma=1.33)
 ```
 
+`lovasz_hinge_loss` is an IoU/Jaccard-oriented surrogate for binary
+segmentation. It consumes raw logits directly and complements Dice or
+Tversky losses when the evaluation metric is mask overlap:
+
+```python
+from deeplearn_utils import lovasz_hinge_loss
+
+loss = lovasz_hinge_loss(mask, predicted_logits)
+```
+
 ## Regression losses
 
 `huber_loss` combines a quadratic penalty for small errors with a linear penalty for large errors, making it useful when regression data contains outliers. `huber_loss_batch` returns the mean over a batch:

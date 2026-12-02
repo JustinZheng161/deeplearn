@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from deeplearn_utils import binary_focal_loss, dice_coefficient, dice_loss, focal_tversky_loss, focal_tversky_loss_batch, multiclass_focal_loss, multiclass_focal_loss_with_logits
+from deeplearn_utils import binary_focal_loss, dice_coefficient, dice_loss, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
 
 
 def test_binary_focal_loss_is_lower_for_confident_correct_predictions():
@@ -54,6 +54,23 @@ def test_dice_coefficient_and_loss_are_complements():
     coefficient = dice_coefficient([1, 1, 0, 0], [0.9, 0.8, 0.1, 0.2])
     assert 0 < coefficient <= 1
     assert dice_loss([1, 1, 0, 0], [0.9, 0.8, 0.1, 0.2]) == pytest.approx(1 - coefficient)
+
+
+def test_lovasz_hinge_rewards_iou_aligned_predictions():
+    targets = [1, 1, 0, 0]
+    confident = [3.0, 2.0, -2.0, -3.0]
+    uncertain = [0.2, -0.1, 0.1, -0.2]
+    assert lovasz_hinge_loss(targets, confident) == pytest.approx(0.0)
+    assert lovasz_hinge_loss(targets, confident) < lovasz_hinge_loss(targets, uncertain)
+
+
+def test_lovasz_hinge_validates_binary_targets_and_logits():
+    with pytest.raises(ValueError, match="same non-zero"):
+        lovasz_hinge_loss([], [])
+    with pytest.raises(ValueError, match="zero or one"):
+        lovasz_hinge_loss([2], [1.0])
+    with pytest.raises(ValueError, match="finite"):
+        lovasz_hinge_loss([1], [float("nan")])
 
 
 def test_dice_handles_perfect_and_empty_masks_with_smoothing():

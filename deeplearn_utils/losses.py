@@ -208,6 +208,39 @@ def focal_tversky_loss_batch(
     return sum(losses) / len(losses)
 
 
+def lovasz_hinge_loss(targets: Sequence[int], logits: Sequence[float]) -> float:
+    """Return the binary Lovasz Hinge surrogate for Jaccard/IoU.
+
+    The piecewise-linear Lovasz extension sorts per-pixel hinge errors and
+    weights them by the discrete Jaccard gradient. It accepts unconstrained
+    logits, making it suitable for binary segmentation without a sigmoid.
+    """
+    labels = list(targets)
+    scores = list(logits)
+    if not labels or len(labels) != len(scores):
+        raise ValueError("targets and logits must have the same non-zero length")
+    if any(isinstance(label, bool) or label not in {0, 1} for label in labels):
+        raise ValueError("targets must contain only zero or one")
+    if any(isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(score) for score in scores):
+        raise ValueError("logits must contain finite numbers")
+    signed_errors = [1.0 - float(score) * (2.0 * label - 1.0) for label, score in zip(labels, scores)]
+    ordered = sorted(range(len(labels)), key=lambda index: signed_errors[index], reverse=True)
+    sorted_errors = [max(signed_errors[index], 0.0) for index in ordered]
+    sorted_labels = [labels[index] for index in ordered]
+    positives = sum(sorted_labels)
+    intersection = positives
+    union = positives
+    previous = 0.0
+    loss = 0.0
+    for error, label in zip(sorted_errors, sorted_labels):
+        intersection -= label
+        union += 1 - label
+        jaccard = 1.0 - intersection / union if union else 0.0
+        loss += error * (jaccard - previous)
+        previous = jaccard
+    return loss
+
+
 def dice_loss(
     targets: Sequence[float], probabilities: Sequence[float], *, smooth: float = 1.0
 ) -> float:
@@ -221,6 +254,7 @@ __all__ = [
     "dice_loss",
     "focal_tversky_loss",
     "focal_tversky_loss_batch",
+    "lovasz_hinge_loss",
     "multiclass_focal_loss",
     "multiclass_focal_loss_with_logits",
     "tversky_index",
