@@ -100,6 +100,67 @@ def multiclass_focal_loss_with_logits(
     return sum(losses) / len(losses)
 
 
+def multiclass_dice_loss(
+    targets: Sequence[int],
+    probabilities: Sequence[Sequence[float]],
+    *,
+    include_background: bool = True,
+    smooth: float = 1.0,
+    class_weights: Sequence[float] | None = None,
+) -> float:
+    """Return mean soft Dice loss for integer-labeled multiclass masks.
+
+    ``probabilities`` contains one class-probability row per flattened mask
+    element. Class scores are averaged equally by default; ``class_weights``
+    can emphasize rare foreground classes without requiring one-hot targets.
+    """
+    if isinstance(targets, (str, bytes)) or isinstance(probabilities, (str, bytes)):
+        raise TypeError("targets and probabilities must be sequences")
+    labels, rows = list(targets), [list(row) for row in probabilities]
+    if not labels or len(labels) != len(rows):
+        raise ValueError("targets and probabilities must have the same non-zero length")
+    if isinstance(include_background, bool) is False:
+        raise TypeError("include_background must be a boolean")
+    if isinstance(smooth, bool) or not isinstance(smooth, (int, float)):
+        raise TypeError("smooth must be a number")
+    if not math.isfinite(smooth) or smooth < 0:
+        raise ValueError("smooth must be finite and non-negative")
+    class_count = len(rows[0])
+    if class_count < 2 or any(len(row) != class_count for row in rows):
+        raise ValueError("probability rows must share at least two classes")
+    if class_weights is not None:
+        if isinstance(class_weights, (str, bytes)):
+            raise TypeError("class_weights must be a numeric sequence")
+        weights = list(class_weights)
+        if len(weights) != class_count:
+            raise ValueError("class_weights must match the class count")
+        if any(isinstance(weight, bool) or not isinstance(weight, (int, float)) or not math.isfinite(weight) or weight < 0 for weight in weights):
+            raise ValueError("class_weights must be finite and non-negative")
+        if sum(weights) == 0:
+            raise ValueError("class_weights must contain a positive value")
+        weights = [float(weight) for weight in weights]
+    else:
+        weights = [1.0] * class_count
+    labels = [] if not labels else labels
+    for target, row in zip(labels, rows):
+        if isinstance(target, bool) or not isinstance(target, int) or not 0 <= target < class_count:
+            raise ValueError("targets must be valid class indices")
+        values = [_probability(value, "probabilities") for value in row]
+        if not math.isclose(sum(values), 1.0, abs_tol=1e-8):
+            raise ValueError("each probability row must sum to one")
+    start = 0 if include_background else 1
+    active = list(range(start, class_count))
+    scores = []
+    for class_index in active:
+        intersection = sum(row[class_index] for target, row in zip(labels, rows) if target == class_index)
+        target_mass = sum(target == class_index for target in labels)
+        predicted_mass = sum(row[class_index] * row[class_index] for row in rows)
+        dice = (2.0 * intersection + smooth) / (target_mass + predicted_mass + smooth)
+        scores.append((1.0 - dice, weights[class_index]))
+    total_weight = sum(weight for _, weight in scores)
+    return sum(loss * weight for loss, weight in scores) / total_weight
+
+
 def dice_coefficient(
     targets: Sequence[float], probabilities: Sequence[float], *, smooth: float = 1.0
 ) -> float:
@@ -251,6 +312,7 @@ def dice_loss(
 __all__ = [
     "binary_focal_loss",
     "dice_coefficient",
+    "multiclass_dice_loss",
     "dice_loss",
     "focal_tversky_loss",
     "focal_tversky_loss_batch",

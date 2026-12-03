@@ -532,6 +532,14 @@ from deeplearn_utils import tversky_loss
 loss = tversky_loss(mask, predicted_mask, alpha=0.3, beta=0.7)
 ```
 
+`multiclass_dice_loss` evaluates soft Dice overlap for integer-labeled multiclass masks without requiring one-hot targets. It can exclude background and apply per-class weights to emphasize rare foreground classes:
+
+```python
+from deeplearn_utils import multiclass_dice_loss
+
+loss = multiclass_dice_loss(labels, probability_rows, include_background=False, class_weights=[0.2, 0.8])
+```
+
 `focal_tversky_loss` raises the Tversky error to a configurable `gamma`, focusing optimization on poorly predicted foreground masks while retaining separate false-positive and false-negative weights. The batch variant averages flattened-mask losses:
 
 ```python

@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from deeplearn_utils import binary_focal_loss, dice_coefficient, dice_loss, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
+from deeplearn_utils import binary_focal_loss, dice_coefficient, dice_loss, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_dice_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
 
 
 def test_binary_focal_loss_is_lower_for_confident_correct_predictions():
@@ -29,6 +29,25 @@ def test_multiclass_focal_logits_is_stable_and_matches_probability_form():
     expected = multiclass_focal_loss([0, 1], probabilities)
     assert multiclass_focal_loss_with_logits([0, 1], logits) == pytest.approx(expected)
     assert math.isfinite(multiclass_focal_loss_with_logits([0], [[1000.0, 0.0]]))
+
+
+def test_multiclass_dice_loss_handles_perfect_masks_and_background_selection():
+    targets = [0, 1, 2, 1]
+    probabilities = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]]
+    assert multiclass_dice_loss(targets, probabilities, smooth=0) == pytest.approx(0.0)
+    assert multiclass_dice_loss([0, 1], [[1.0, 0.0], [0.8, 0.2]], include_background=False, smooth=0) == pytest.approx(1.0 - 0.4 / 1.04)
+
+
+def test_multiclass_dice_loss_weights_rare_classes_and_validates_rows():
+    targets = [0, 0, 1]
+    probabilities = [[0.9, 0.1], [0.9, 0.1], [0.4, 0.6]]
+    weighted = multiclass_dice_loss(targets, probabilities, class_weights=[0.1, 0.9])
+    unweighted = multiclass_dice_loss(targets, probabilities)
+    assert weighted > unweighted
+    with pytest.raises(ValueError, match="sum to one"):
+        multiclass_dice_loss([0], [[0.2, 0.2]])
+    with pytest.raises(ValueError, match="class_weights"):
+        multiclass_dice_loss([0], [[1.0, 0.0]], class_weights=[1.0])
 
 
 def test_focal_tversky_loss_focuses_on_poor_masks_and_has_batch_mean():
