@@ -843,13 +843,14 @@ weights = masked_softmax(scores, mask=valid_positions)
 
 ## Stochastic regularization
 
-`dropout` applies reproducible inverted elementwise dropout, `feature_dropout` removes whole feature columns consistently across a batch, and `stochastic_depth` randomly drops residual branches. Pass `training=False` for deterministic evaluation behavior:
+`dropout` applies reproducible inverted elementwise dropout, `feature_dropout` removes whole feature columns consistently across a batch, and `stochastic_depth` randomly drops residual branches. `stochastic_depth_batch` makes an independent residual-branch decision for every sample in a batch, which avoids applying one sample's depth decision to the whole mini-batch. Pass `training=False` for deterministic evaluation behavior:
 
 ```python
-from deeplearn_utils import dropout, stochastic_depth
+from deeplearn_utils import dropout, stochastic_depth, stochastic_depth_batch
 
 hidden = dropout(hidden, rate=0.1, seed=42, training=is_training)
 output = stochastic_depth(residual, shortcut, drop_rate=0.2, seed=42, training=is_training)
+batch_output = stochastic_depth_batch(residual_batch, shortcut_batch, drop_rate=0.2, seed=42, training=is_training)
 ```
 
 ## Logit sampling

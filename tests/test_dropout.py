@@ -1,6 +1,6 @@
 import pytest
 
-from deeplearn_utils import dropout, dropout_mask, feature_dropout, stochastic_depth
+from deeplearn_utils import dropout, dropout_mask, feature_dropout, stochastic_depth, stochastic_depth_batch
 
 
 def test_dropout_is_reproducible_and_uses_inverted_scaling():
@@ -28,6 +28,30 @@ def test_stochastic_depth_is_reproducible_and_preserves_shortcut():
     kept = stochastic_depth(residual, shortcut, drop_rate=0, seed=1)
     assert kept == [3.0, 5.0]
     assert stochastic_depth(residual, shortcut, drop_rate=0.5, seed=3) == stochastic_depth(residual, shortcut, drop_rate=0.5, seed=3)
+
+
+def test_stochastic_depth_batch_is_reproducible_and_keeps_shape():
+    residual = [[2.0, 4.0], [1.0, 3.0], [5.0, 7.0]]
+    shortcut = [[1.0, 1.0], [1.0, 1.0], [1.0, 1.0]]
+    first = stochastic_depth_batch(residual, shortcut, drop_rate=0.5, seed=3)
+    assert first == stochastic_depth_batch(residual, shortcut, drop_rate=0.5, seed=3)
+    assert len(first) == len(residual)
+    assert all(len(row) == 2 for row in first)
+
+
+def test_stochastic_depth_batch_evaluation_and_zero_rate_are_residual_sums():
+    residual = [[2.0, 4.0], [1.0, 3.0]]
+    shortcut = [[1.0, 1.0], [1.0, 1.0]]
+    expected = [[3.0, 5.0], [2.0, 4.0]]
+    assert stochastic_depth_batch(residual, shortcut, drop_rate=0.5, seed=3, training=False) == expected
+    assert stochastic_depth_batch(residual, shortcut, drop_rate=0.0) == expected
+
+
+def test_stochastic_depth_batch_validates_matrix_shapes_and_flags():
+    with pytest.raises(ValueError):
+        stochastic_depth_batch([[1.0]], [[1.0, 2.0]])
+    with pytest.raises(TypeError):
+        stochastic_depth_batch([[1.0]], [[1.0]], training=1)
 
 
 def test_dropout_mask_is_reproducible():

@@ -67,6 +67,41 @@ def stochastic_depth(
     return [left * scale + right for left, right in zip(branch, skip)]
 
 
+def stochastic_depth_batch(
+    residual: Sequence[Sequence[float]],
+    shortcut: Sequence[Sequence[float]],
+    drop_rate: float = 0.0,
+    *,
+    seed: int | None = None,
+    training: bool = True,
+) -> list[list[float]]:
+    """Apply stochastic depth independently to each row in a batch.
+
+    Every sample receives its own residual-branch decision while the feature
+    shape remains unchanged. Kept residuals use inverted scaling so the
+    expected branch contribution is unchanged during training.
+    """
+    branches = _matrix(residual)
+    skips = _matrix(shortcut)
+    if len(branches) != len(skips) or len(branches[0]) != len(skips[0]):
+        raise ValueError("residual and shortcut must have the same matrix shape")
+    _rate(drop_rate)
+    if not isinstance(training, bool):
+        raise TypeError("training must be a boolean")
+    if not training or drop_rate == 0:
+        return [[left + right for left, right in zip(branch, skip)]
+                for branch, skip in zip(branches, skips)]
+    generator = _rng(seed)
+    keep_probability = 1.0 - float(drop_rate)
+    result = []
+    for branch, skip in zip(branches, skips):
+        if generator.random() >= keep_probability:
+            result.append(skip.copy())
+        else:
+            result.append([left / keep_probability + right for left, right in zip(branch, skip)])
+    return result
+
+
 def dropout_mask(length: int, rate: float = 0.5, *, seed: int | None = None) -> list[bool]:
     """Generate a deterministic keep mask without applying it."""
     if isinstance(length, bool) or not isinstance(length, int) or length < 1:
@@ -97,4 +132,4 @@ def _matrix(values: Sequence[Sequence[float]]) -> list[list[float]]:
     return rows
 
 
-__all__ = ["dropout", "dropout_mask", "feature_dropout", "stochastic_depth"]
+__all__ = ["dropout", "dropout_mask", "feature_dropout", "stochastic_depth", "stochastic_depth_batch"]
