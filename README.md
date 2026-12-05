@@ -540,6 +540,14 @@ from deeplearn_utils import multiclass_dice_loss
 loss = multiclass_dice_loss(labels, probability_rows, include_background=False, class_weights=[0.2, 0.8])
 ```
 
+`multiclass_lovasz_softmax_loss` is an IoU-oriented surrogate for multiclass segmentation. It sorts per-class probability errors by magnitude and weights them with the discrete Jaccard gradient; pass `classes` to evaluate an explicit class set:
+
+```python
+from deeplearn_utils import multiclass_lovasz_softmax_loss
+
+loss = multiclass_lovasz_softmax_loss(labels, probability_rows, classes=[1, 2])
+```
+
 `focal_tversky_loss` raises the Tversky error to a configurable `gamma`, focusing optimization on poorly predicted foreground masks while retaining separate false-positive and false-negative weights. The batch variant averages flattened-mask losses:
 
 ```python

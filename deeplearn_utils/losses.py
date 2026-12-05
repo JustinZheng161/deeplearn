@@ -302,6 +302,65 @@ def lovasz_hinge_loss(targets: Sequence[int], logits: Sequence[float]) -> float:
     return loss
 
 
+def multiclass_lovasz_softmax_loss(
+    targets: Sequence[int],
+    probabilities: Sequence[Sequence[float]],
+    *,
+    classes: Sequence[int] | None = None,
+) -> float:
+    """Return the multiclass Lovasz-Softmax surrogate for mean IoU.
+
+    Each class's absolute probability error is sorted and weighted by the
+    discrete Jaccard gradient. Classes absent from the target are skipped by
+    default, while ``classes`` can provide an explicit class set for reports.
+    """
+    if isinstance(targets, (str, bytes)) or isinstance(probabilities, (str, bytes)):
+        raise TypeError("targets and probabilities must be sequences")
+    labels, rows = list(targets), [list(row) for row in probabilities]
+    if not labels or len(labels) != len(rows):
+        raise ValueError("targets and probabilities must have the same non-zero length")
+    class_count = len(rows[0])
+    if class_count < 2 or any(len(row) != class_count for row in rows):
+        raise ValueError("probability rows must share at least two classes")
+    for target, row in zip(labels, rows):
+        if isinstance(target, bool) or not isinstance(target, int) or not 0 <= target < class_count:
+            raise ValueError("targets must be valid class indices")
+        values = [_probability(value, "probabilities") for value in row]
+        if not math.isclose(sum(values), 1.0, abs_tol=1e-8):
+            raise ValueError("each probability row must sum to one")
+    if classes is None:
+        active_classes = list(dict.fromkeys(labels))
+    else:
+        if isinstance(classes, (str, bytes)):
+            raise TypeError("classes must be a sequence of class indices")
+        active_classes = list(classes)
+        if not active_classes:
+            raise ValueError("classes must not be empty")
+        if any(isinstance(value, bool) or not isinstance(value, int) or not 0 <= value < class_count for value in active_classes):
+            raise ValueError("classes must contain valid class indices")
+        if len(set(active_classes)) != len(active_classes):
+            raise ValueError("classes must not contain duplicates")
+    losses = []
+    for class_index in active_classes:
+        truth = [1.0 if target == class_index else 0.0 for target in labels]
+        errors = [abs(expected - row[class_index]) for expected, row in zip(truth, rows)]
+        order = sorted(range(len(errors)), key=lambda index: errors[index], reverse=True)
+        sorted_truth = [truth[index] for index in order]
+        positives = sum(sorted_truth)
+        intersection = positives
+        union = positives
+        previous = 0.0
+        loss = 0.0
+        for error, label in zip((errors[index] for index in order), sorted_truth):
+            intersection -= label
+            union += 1.0 - label
+            gradient = 1.0 - intersection / union if union else 0.0
+            loss += error * (gradient - previous)
+            previous = gradient
+        losses.append(loss)
+    return sum(losses) / len(losses)
+
+
 def dice_loss(
     targets: Sequence[float], probabilities: Sequence[float], *, smooth: float = 1.0
 ) -> float:
@@ -313,6 +372,7 @@ __all__ = [
     "binary_focal_loss",
     "dice_coefficient",
     "multiclass_dice_loss",
+    "multiclass_lovasz_softmax_loss",
     "dice_loss",
     "focal_tversky_loss",
     "focal_tversky_loss_batch",

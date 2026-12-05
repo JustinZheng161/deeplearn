@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from deeplearn_utils import binary_focal_loss, dice_coefficient, dice_loss, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_dice_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
+from deeplearn_utils import binary_focal_loss, dice_coefficient, dice_loss, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_dice_loss, multiclass_lovasz_softmax_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
 
 
 def test_binary_focal_loss_is_lower_for_confident_correct_predictions():
@@ -29,6 +29,23 @@ def test_multiclass_focal_logits_is_stable_and_matches_probability_form():
     expected = multiclass_focal_loss([0, 1], probabilities)
     assert multiclass_focal_loss_with_logits([0, 1], logits) == pytest.approx(expected)
     assert math.isfinite(multiclass_focal_loss_with_logits([0], [[1000.0, 0.0]]))
+
+
+def test_multiclass_lovasz_softmax_loss_is_zero_for_perfect_masks():
+    targets = [0, 1, 2, 1]
+    probabilities = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]]
+    assert multiclass_lovasz_softmax_loss(targets, probabilities) == pytest.approx(0.0)
+
+
+def test_multiclass_lovasz_softmax_loss_penalizes_errors_and_supports_explicit_classes():
+    targets = [0, 1, 1]
+    probabilities = [[0.6, 0.4], [0.7, 0.3], [0.2, 0.8]]
+    assert multiclass_lovasz_softmax_loss(targets, probabilities) > 0.0
+    assert multiclass_lovasz_softmax_loss(targets, probabilities, classes=[1]) > 0.0
+    with pytest.raises(ValueError, match="duplicates"):
+        multiclass_lovasz_softmax_loss(targets, probabilities, classes=[0, 0])
+    with pytest.raises(ValueError, match="sum to one"):
+        multiclass_lovasz_softmax_loss([0], [[0.2, 0.2]])
 
 
 def test_multiclass_dice_loss_handles_perfect_masks_and_background_selection():
