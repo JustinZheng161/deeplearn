@@ -251,6 +251,14 @@ from deeplearn_utils import sparse_cross_entropy_with_logits_batch
 loss = sparse_cross_entropy_with_logits_batch(logit_rows, class_ids)
 ```
 
+`binary_cross_entropy_with_logits` computes binary cross-entropy from raw logits with the stable softplus identity, avoiding an explicit sigmoid and probability clipping. Use the batch variant for mean loss over binary targets:
+
+```python
+from deeplearn_utils import binary_cross_entropy_with_logits_batch
+
+loss = binary_cross_entropy_with_logits_batch(labels, logits)
+```
+
 ## Label-smoothed cross-entropy from logits
 
 `label_smoothed_cross_entropy_with_logits` combines integer class targets with uniform label smoothing and computes the loss directly from logits using stable `log_softmax`. This avoids constructing a separate target distribution while discouraging overconfident predictions:

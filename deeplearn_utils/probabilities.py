@@ -119,6 +119,32 @@ def binary_cross_entropy(target: float, probability: float, *, epsilon: float = 
     return -(float(target) * math.log(clipped) + (1.0 - float(target)) * math.log(1.0 - clipped))
 
 
+def binary_cross_entropy_with_logits(target: int, logit: float) -> float:
+    """Return stable binary cross-entropy directly from one raw logit."""
+    if isinstance(target, bool) or target not in {0, 1}:
+        raise ValueError("target must be zero or one")
+    if isinstance(logit, bool) or not isinstance(logit, (int, float)):
+        raise TypeError("logit must be a number")
+    if not math.isfinite(logit):
+        raise ValueError("logit must be finite")
+    value = float(logit)
+    return max(value, 0.0) - value * float(target) + math.log1p(math.exp(-abs(value)))
+
+
+def binary_cross_entropy_with_logits_batch(
+    targets: Sequence[int], logits: Sequence[float]
+) -> float:
+    """Return mean stable binary cross-entropy across raw logits."""
+    if isinstance(targets, (str, bytes)) or isinstance(logits, (str, bytes)):
+        raise TypeError("targets and logits must be sequences")
+    labels, values = list(targets), list(logits)
+    if not labels or len(labels) != len(values):
+        raise ValueError("targets and logits must have the same non-zero length")
+    losses = [binary_cross_entropy_with_logits(target, logit)
+              for target, logit in zip(labels, values)]
+    return sum(losses) / len(losses)
+
+
 def brier_score(
     target: Sequence[float], probabilities: Sequence[float]
 ) -> float:
@@ -350,6 +376,8 @@ def categorical_cross_entropy_batch(
 
 __all__ = [
     "binary_cross_entropy",
+    "binary_cross_entropy_with_logits",
+    "binary_cross_entropy_with_logits_batch",
     "brier_score",
     "brier_score_batch",
     "categorical_cross_entropy",

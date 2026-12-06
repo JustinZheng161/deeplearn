@@ -4,6 +4,8 @@ import pytest
 
 from deeplearn_utils import (
     binary_cross_entropy,
+    binary_cross_entropy_with_logits,
+    binary_cross_entropy_with_logits_batch,
     categorical_entropy,
     categorical_cross_entropy_with_logits,
     categorical_cross_entropy_with_logits_batch,
@@ -124,6 +126,26 @@ def test_kl_divergence_validates_distributions_and_epsilon():
         kl_divergence([0.5, 0.4], [0.5, 0.5])
     with pytest.raises(ValueError):
         kl_divergence([1.0, 0.0], [1.0, 0.0], epsilon=0)
+
+
+def test_binary_cross_entropy_with_logits_matches_probability_form():
+    assert binary_cross_entropy_with_logits(1, 0.0) == pytest.approx(math.log(2))
+    assert binary_cross_entropy_with_logits(1, 2.0) == pytest.approx(binary_cross_entropy(1, sigmoid(2.0)))
+    assert binary_cross_entropy_with_logits(0, -2.0) == pytest.approx(binary_cross_entropy(0, sigmoid(-2.0)))
+    assert binary_cross_entropy_with_logits_batch([1, 0], [2.0, -2.0]) == pytest.approx(
+        binary_cross_entropy_with_logits(1, 2.0)
+    )
+
+
+def test_binary_cross_entropy_with_logits_is_stable_for_extreme_values():
+    assert binary_cross_entropy_with_logits(1, 1000.0) == pytest.approx(0.0)
+    assert binary_cross_entropy_with_logits(0, -1000.0) == pytest.approx(0.0)
+    with pytest.raises(ValueError, match="finite"):
+        binary_cross_entropy_with_logits(1, float("inf"))
+    with pytest.raises(ValueError, match="zero or one"):
+        binary_cross_entropy_with_logits(2, 0.0)
+    with pytest.raises(ValueError, match="non-zero"):
+        binary_cross_entropy_with_logits_batch([], [])
 
 
 def test_binary_cross_entropy_clips_extreme_probabilities():

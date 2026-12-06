@@ -107,6 +107,8 @@ from .validation import (
 )
 from .probabilities import (
     binary_cross_entropy,
+    binary_cross_entropy_with_logits,
+    binary_cross_entropy_with_logits_batch,
     categorical_entropy,
     categorical_cross_entropy_with_logits,
     label_smoothed_cross_entropy_with_logits,
@@ -210,6 +212,8 @@ __all__ = [
     "kfold_indices",
     "stratified_kfold_indices",
     "binary_cross_entropy",
+    "binary_cross_entropy_with_logits",
+    "binary_cross_entropy_with_logits_batch",
     "categorical_entropy",
     "categorical_cross_entropy_with_logits",
     "label_smoothed_cross_entropy_with_logits",
