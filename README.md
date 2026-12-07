@@ -749,12 +749,18 @@ for summary in summaries:
 
 ## Metric learning
 
-For embedding models, `contrastive_loss` and `triplet_margin_loss` provide pairwise and triplet objectives. `batch_hard_triplet_loss` mines the hardest valid positive and negative in a batch, while `pairwise_distance_matrix` is useful for diagnostics:
+For embedding models, `contrastive_loss` and `triplet_margin_loss` provide pairwise and triplet objectives. `batch_hard_triplet_loss` mines the hardest valid positive and negative in a batch, while `pairwise_distance_matrix` is useful for diagnostics. `info_nce_loss` treats aligned query/key rows as positives and the other rows in the batch as negatives; its default symmetric mode trains both retrieval directions:
 
 ```python
 from deeplearn_utils import batch_hard_triplet_loss
 
 loss = batch_hard_triplet_loss(embeddings, labels, margin=1.0)
+```
+
+```python
+from deeplearn_utils import info_nce_loss
+
+loss = info_nce_loss(query_embeddings, key_embeddings, temperature=0.07)
 ```
 
 ## Sequence preparation

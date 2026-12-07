@@ -4,6 +4,7 @@ from deeplearn_utils import (
     batch_hard_triplet_loss,
     contrastive_loss,
     cosine_embedding_loss,
+    info_nce_loss,
     pairwise_distance_matrix,
     triplet_margin_loss,
 )
@@ -111,3 +112,24 @@ def test_supervised_contrastive_rejects_zero_vectors_and_singletons():
         supervised_contrastive_loss([[0, 0], [1, 0]], [0, 0])
     with pytest.raises(ValueError, match="two samples"):
         supervised_contrastive_loss([[1, 0], [0, 1]], [0, 1])
+
+
+def test_info_nce_rewards_aligned_pairs_and_supports_one_way_prediction():
+    queries = [[1, 0], [0, 1]]
+    aligned = [[1, 0], [0, 1]]
+    swapped = [[0, 1], [1, 0]]
+    assert info_nce_loss(queries, aligned) < info_nce_loss(queries, swapped)
+    assert info_nce_loss(queries, aligned, symmetric=False) == pytest.approx(
+        info_nce_loss(queries, aligned)
+    )
+
+
+def test_info_nce_validates_batch_temperature_and_zero_vectors():
+    with pytest.raises(ValueError, match="at least two"):
+        info_nce_loss([[1, 0]], [[1, 0]])
+    with pytest.raises(ValueError, match="temperature"):
+        info_nce_loss([[1, 0], [0, 1]], [[1, 0], [0, 1]], temperature=0)
+    with pytest.raises(TypeError, match="boolean"):
+        info_nce_loss([[1, 0], [0, 1]], [[1, 0], [0, 1]], symmetric=1)
+    with pytest.raises(ValueError, match="zero vectors"):
+        info_nce_loss([[0, 0], [0, 1]], [[1, 0], [0, 1]])

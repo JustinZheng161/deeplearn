@@ -157,6 +157,66 @@ def supervised_contrastive_loss(
     return sum(losses) / len(losses)
 
 
+def info_nce_loss(
+    queries: Sequence[Sequence[float]],
+    keys: Sequence[Sequence[float]],
+    *,
+    temperature: float = 0.1,
+    symmetric: bool = True,
+) -> float:
+    """Return an in-batch InfoNCE loss for aligned query/key embeddings.
+
+    Row ``i`` in ``queries`` is treated as the positive pair for row ``i``
+    in ``keys``; all other rows provide negatives. Cosine similarities are
+    used after normalization. ``symmetric=True`` also predicts queries from
+    keys, as in the common CLIP-style objective.
+    """
+    left = _vectors(queries)
+    right = _vectors(keys)
+    if len(left) != len(right):
+        raise ValueError("queries and keys must have the same batch size")
+    if len(left) < 2:
+        raise ValueError("InfoNCE requires at least two pairs")
+    if len(left[0]) != len(right[0]):
+        raise ValueError("queries and keys must have the same embedding dimension")
+    if isinstance(temperature, bool) or not isinstance(temperature, (int, float)):
+        raise TypeError("temperature must be a number")
+    if not math.isfinite(temperature) or temperature <= 0:
+        raise ValueError("temperature must be positive and finite")
+    if not isinstance(symmetric, bool):
+        raise TypeError("symmetric must be a boolean")
+
+    def normalize(rows: list[list[float]]) -> list[list[float]]:
+        normalized = []
+        for row in rows:
+            norm = math.sqrt(sum(value * value for value in row))
+            if norm == 0:
+                raise ValueError("embeddings must not contain zero vectors")
+            normalized.append([value / norm for value in row])
+        return normalized
+
+    normalized_left = normalize(left)
+    normalized_right = normalize(right)
+    scale = float(temperature)
+    similarities = [
+        [sum(a * b for a, b in zip(query, key)) / scale for key in normalized_right]
+        for query in normalized_left
+    ]
+
+    def directional_loss(scores: list[list[float]]) -> float:
+        losses = []
+        for index, row in enumerate(scores):
+            maximum = max(row)
+            log_denominator = maximum + math.log(sum(math.exp(value - maximum) for value in row))
+            losses.append(log_denominator - row[index])
+        return sum(losses) / len(losses)
+
+    loss = directional_loss(similarities)
+    if symmetric:
+        loss = (loss + directional_loss([list(column) for column in zip(*similarities)])) / 2.0
+    return loss
+
+
 def pairwise_distance_matrix(
     embeddings: Sequence[Sequence[float]], *, squared: bool = False
 ) -> list[list[float]]:
@@ -191,6 +251,7 @@ __all__ = [
     "batch_hard_triplet_loss",
     "contrastive_loss",
     "cosine_embedding_loss",
+    "info_nce_loss",
     "pairwise_distance_matrix",
     "supervised_contrastive_loss",
     "triplet_margin_loss",
