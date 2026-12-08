@@ -42,6 +42,40 @@ def binary_focal_loss(
     return sum(losses) / len(losses)
 
 
+def binary_focal_loss_with_logits(
+    targets: Sequence[int], logits: Sequence[float], *, gamma: float = 2.0, alpha: float = 0.25
+) -> float:
+    """Return mean binary focal loss directly from raw logits."""
+    if isinstance(targets, (str, bytes)) or isinstance(logits, (str, bytes)):
+        raise TypeError("targets and logits must be sequences")
+    labels, values = list(targets), list(logits)
+    if not labels or len(labels) != len(values):
+        raise ValueError("targets and logits must have the same non-zero length")
+    if isinstance(gamma, bool) or not isinstance(gamma, (int, float)) or not math.isfinite(gamma) or gamma < 0:
+        raise ValueError("gamma must be a finite non-negative number")
+    if isinstance(alpha, bool) or not isinstance(alpha, (int, float)) or not math.isfinite(alpha) or not 0 <= alpha <= 1:
+        raise ValueError("alpha must be between zero and one")
+    losses = []
+    for target, logit in zip(labels, values):
+        if isinstance(target, bool) or target not in {0, 1}:
+            raise ValueError("targets must contain only zero or one")
+        if isinstance(logit, bool) or not isinstance(logit, (int, float)) or not math.isfinite(logit):
+            raise ValueError("logits must contain finite numbers")
+        value = float(logit)
+        log_probability = -max(-value, 0.0) - math.log1p(math.exp(-abs(value))) if target else -max(value, 0.0) - math.log1p(math.exp(-abs(value)))
+        true_probability = math.exp(log_probability)
+        weight = float(alpha) if target else 1.0 - float(alpha)
+        losses.append(-weight * (1.0 - true_probability) ** float(gamma) * log_probability)
+    return sum(losses) / len(losses)
+
+
+def binary_focal_loss_with_logits_batch(
+    targets: Sequence[int], logits: Sequence[float], *, gamma: float = 2.0, alpha: float = 0.25
+) -> float:
+    """Return mean binary focal loss across a raw-logit batch."""
+    return binary_focal_loss_with_logits(targets, logits, gamma=gamma, alpha=alpha)
+
+
 def multiclass_focal_loss(
     targets: Sequence[int], probabilities: Sequence[Sequence[float]], *, gamma: float = 2.0, alpha: float = 1.0, epsilon: float = 1e-15
 ) -> float:
@@ -370,6 +404,8 @@ def dice_loss(
 
 __all__ = [
     "binary_focal_loss",
+    "binary_focal_loss_with_logits",
+    "binary_focal_loss_with_logits_batch",
     "dice_coefficient",
     "multiclass_dice_loss",
     "multiclass_lovasz_softmax_loss",

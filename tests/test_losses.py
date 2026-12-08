@@ -2,7 +2,29 @@ import math
 
 import pytest
 
-from deeplearn_utils import binary_focal_loss, dice_coefficient, dice_loss, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_dice_loss, multiclass_lovasz_softmax_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
+from deeplearn_utils import binary_focal_loss, binary_focal_loss_with_logits, binary_focal_loss_with_logits_batch, dice_coefficient, dice_loss, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_dice_loss, multiclass_lovasz_softmax_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
+
+
+def test_binary_focal_logits_matches_probability_form():
+    labels = [1, 0]
+    logits = [2.0, -2.0]
+    probabilities = [1.0 / (1.0 + math.exp(-value)) for value in logits]
+    assert binary_focal_loss_with_logits(labels, logits) == pytest.approx(
+        binary_focal_loss(labels, probabilities)
+    )
+    assert binary_focal_loss_with_logits_batch(labels, logits) == pytest.approx(
+        binary_focal_loss(labels, probabilities)
+    )
+
+
+def test_binary_focal_logits_is_stable_and_validates_parameters():
+    assert math.isfinite(binary_focal_loss_with_logits([1, 0], [1000.0, -1000.0]))
+    with pytest.raises(ValueError, match="finite"):
+        binary_focal_loss_with_logits([1], [float("inf")])
+    with pytest.raises(ValueError, match="gamma"):
+        binary_focal_loss_with_logits([1], [0.0], gamma=-1)
+    with pytest.raises(ValueError, match="alpha"):
+        binary_focal_loss_with_logits([1], [0.0], alpha=2)
 
 
 def test_binary_focal_loss_is_lower_for_confident_correct_predictions():

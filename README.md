@@ -251,6 +251,14 @@ from deeplearn_utils import sparse_cross_entropy_with_logits_batch
 loss = sparse_cross_entropy_with_logits_batch(logit_rows, class_ids)
 ```
 
+`binary_focal_loss_with_logits` computes class-balanced focal loss directly from raw logits, avoiding an explicit sigmoid and preserving stability for extreme values. Its batch alias accepts the same labels and logits:
+
+```python
+from deeplearn_utils import binary_focal_loss_with_logits
+
+loss = binary_focal_loss_with_logits(labels, logits, gamma=2.0, alpha=0.25)
+```
+
 `binary_cross_entropy_with_logits` computes binary cross-entropy from raw logits with the stable softplus identity, avoiding an explicit sigmoid and probability clipping. Use the batch variant for mean loss over binary targets:
 
 ```python

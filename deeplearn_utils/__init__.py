@@ -57,7 +57,7 @@ from .training import (
     iter_minibatches,
 )
 from .history import BestMetric, EpochRecord, MetricHistory
-from .losses import binary_focal_loss, dice_coefficient, dice_loss, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_dice_loss, multiclass_lovasz_softmax_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
+from .losses import binary_focal_loss, binary_focal_loss_with_logits, binary_focal_loss_with_logits_batch, dice_coefficient, dice_loss, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_dice_loss, multiclass_lovasz_softmax_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
 from .calibration import CalibrationBin, TemperatureScaler, calibrated_probabilities, negative_log_likelihood, reliability_bins
 from .uncertainty import (
     UncertaintySummary,
@@ -239,6 +239,8 @@ __all__ = [
     "recall_at_k",
     "similarity_matrix",
     "binary_focal_loss",
+    "binary_focal_loss_with_logits",
+    "binary_focal_loss_with_logits_batch",
     "dice_coefficient",
     "dice_loss",
     "focal_tversky_loss",
