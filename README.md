@@ -556,6 +556,14 @@ from deeplearn_utils import multiclass_dice_loss
 loss = multiclass_dice_loss(labels, probability_rows, include_background=False, class_weights=[0.2, 0.8])
 ```
 
+`multiclass_dice_loss_batch` scores each flattened mask independently before averaging, so larger images do not receive more weight just because they contain more pixels:
+
+```python
+from deeplearn_utils import multiclass_dice_loss_batch
+
+loss = multiclass_dice_loss_batch(batch_labels, batch_probability_rows)
+```
+
 `multiclass_lovasz_softmax_loss` is an IoU-oriented surrogate for multiclass segmentation. It sorts per-class probability errors by magnitude and weights them with the discrete Jaccard gradient; pass `classes` to evaluate an explicit class set:
 
 ```python
@@ -729,6 +737,14 @@ from deeplearn_utils import binary_focal_loss, dice_loss
 
 classification_loss = binary_focal_loss(labels, positive_probabilities, gamma=2.0)
 segmentation_loss = dice_loss(mask, predicted_probabilities)
+```
+
+For mini-batches of flattened binary masks, `dice_loss_batch` averages each mask's loss independently:
+
+```python
+from deeplearn_utils import dice_loss_batch
+
+segmentation_loss = dice_loss_batch(masks, predicted_masks)
 ```
 
 ## Probability calibration

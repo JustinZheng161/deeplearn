@@ -195,6 +195,37 @@ def multiclass_dice_loss(
     return sum(loss * weight for loss, weight in scores) / total_weight
 
 
+def multiclass_dice_loss_batch(
+    targets: Sequence[Sequence[int]],
+    probabilities: Sequence[Sequence[Sequence[float]]],
+    *,
+    include_background: bool = True,
+    smooth: float = 1.0,
+    class_weights: Sequence[float] | None = None,
+) -> float:
+    """Return the mean multiclass Dice loss across a batch of flattened masks.
+
+    Each mask is scored independently before averaging, so a large image
+    cannot dominate the result merely because it contains more pixels.
+    ``class_weights`` and background handling match :func:`multiclass_dice_loss`.
+    """
+    if isinstance(targets, (str, bytes)) or isinstance(probabilities, (str, bytes)):
+        raise TypeError("targets and probabilities must be sequences of masks")
+    target_rows, probability_rows = list(targets), list(probabilities)
+    if not target_rows or not probability_rows:
+        raise ValueError("targets and probabilities must not be empty")
+    if len(target_rows) != len(probability_rows):
+        raise ValueError("targets and probabilities must have the same batch size")
+    losses = [
+        multiclass_dice_loss(
+            target, prediction, include_background=include_background,
+            smooth=smooth, class_weights=class_weights,
+        )
+        for target, prediction in zip(target_rows, probability_rows)
+    ]
+    return sum(losses) / len(losses)
+
+
 def dice_coefficient(
     targets: Sequence[float], probabilities: Sequence[float], *, smooth: float = 1.0
 ) -> float:
@@ -402,14 +433,37 @@ def dice_loss(
     return 1.0 - dice_coefficient(targets, probabilities, smooth=smooth)
 
 
+def dice_loss_batch(
+    targets: Sequence[Sequence[float]],
+    probabilities: Sequence[Sequence[float]],
+    *,
+    smooth: float = 1.0,
+) -> float:
+    """Return the mean binary Dice loss across a batch of flattened masks."""
+    if isinstance(targets, (str, bytes)) or isinstance(probabilities, (str, bytes)):
+        raise TypeError("targets and probabilities must be sequences of masks")
+    target_rows, probability_rows = list(targets), list(probabilities)
+    if not target_rows or not probability_rows:
+        raise ValueError("targets and probabilities must not be empty")
+    if len(target_rows) != len(probability_rows):
+        raise ValueError("targets and probabilities must have the same batch size")
+    losses = [
+        dice_loss(target, prediction, smooth=smooth)
+        for target, prediction in zip(target_rows, probability_rows)
+    ]
+    return sum(losses) / len(losses)
+
+
 __all__ = [
     "binary_focal_loss",
     "binary_focal_loss_with_logits",
     "binary_focal_loss_with_logits_batch",
     "dice_coefficient",
     "multiclass_dice_loss",
+    "multiclass_dice_loss_batch",
     "multiclass_lovasz_softmax_loss",
     "dice_loss",
+    "dice_loss_batch",
     "focal_tversky_loss",
     "focal_tversky_loss_batch",
     "lovasz_hinge_loss",

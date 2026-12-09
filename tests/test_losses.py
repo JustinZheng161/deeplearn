@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from deeplearn_utils import binary_focal_loss, binary_focal_loss_with_logits, binary_focal_loss_with_logits_batch, dice_coefficient, dice_loss, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_dice_loss, multiclass_lovasz_softmax_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
+from deeplearn_utils import binary_focal_loss, binary_focal_loss_with_logits, binary_focal_loss_with_logits_batch, dice_coefficient, dice_loss, dice_loss_batch, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_dice_loss, multiclass_dice_loss_batch, multiclass_lovasz_softmax_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
 
 
 def test_binary_focal_logits_matches_probability_form():
@@ -87,6 +87,36 @@ def test_multiclass_dice_loss_weights_rare_classes_and_validates_rows():
         multiclass_dice_loss([0], [[0.2, 0.2]])
     with pytest.raises(ValueError, match="class_weights"):
         multiclass_dice_loss([0], [[1.0, 0.0]], class_weights=[1.0])
+
+
+def test_multiclass_dice_loss_batch_averages_per_mask():
+    targets = [[0, 1], [0, 1, 1, 1]]
+    probabilities = [
+        [[1.0, 0.0], [0.0, 1.0]],
+        [[1.0, 0.0], [0.5, 0.5], [0.5, 0.5], [0.5, 0.5]],
+    ]
+    expected = sum(
+        multiclass_dice_loss(target, prediction)
+        for target, prediction in zip(targets, probabilities)
+    ) / 2
+    assert multiclass_dice_loss_batch(targets, probabilities) == pytest.approx(expected)
+    assert multiclass_dice_loss_batch(targets, probabilities, include_background=False) >= 0
+
+
+def test_multiclass_dice_loss_batch_validates_batch_shape():
+    with pytest.raises(ValueError, match="batch size"):
+        multiclass_dice_loss_batch([[0]], [[[1.0, 0.0]], [[1.0, 0.0]]])
+    with pytest.raises(TypeError, match="masks"):
+        multiclass_dice_loss_batch("bad", [[[1.0, 0.0]]])
+
+
+def test_dice_loss_batch_averages_independent_binary_masks():
+    targets = [[1.0, 0.0], [1.0, 1.0]]
+    predictions = [[1.0, 0.0], [0.5, 0.5]]
+    expected = (dice_loss(targets[0], predictions[0]) + dice_loss(targets[1], predictions[1])) / 2
+    assert dice_loss_batch(targets, predictions) == pytest.approx(expected)
+    with pytest.raises(ValueError, match="batch size"):
+        dice_loss_batch([[1.0]], [[1.0], [0.0]])
 
 
 def test_focal_tversky_loss_focuses_on_poor_masks_and_has_batch_mean():
