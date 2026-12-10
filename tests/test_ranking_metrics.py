@@ -1,10 +1,24 @@
 import pytest
 
-from deeplearn_utils import average_precision, best_f1_threshold, precision_recall_curve, roc_auc
+from deeplearn_utils import average_precision, best_f1_threshold, pairwise_hinge_ranking_loss, precision_recall_curve, roc_auc
 
 
 SCORES = [0.9, 0.8, 0.4, 0.1]
 LABELS = [1, 0, 1, 0]
+
+
+def test_pairwise_hinge_ranking_loss_rewards_margin_separated_scores():
+    assert pairwise_hinge_ranking_loss([2.0, 1.0, -1.0, -2.0], [1, 1, 0, 0]) == pytest.approx(0.0)
+    assert pairwise_hinge_ranking_loss([0.5, 0.0, 0.25], [1, 0, 0], margin=1.0) == pytest.approx((0.5 + 0.75) / 2)
+
+
+def test_pairwise_hinge_ranking_loss_validates_margin_and_labels():
+    with pytest.raises(ValueError, match="positive"):
+        pairwise_hinge_ranking_loss([1.0, 0.0], [1, 0], margin=0)
+    with pytest.raises(TypeError, match="margin"):
+        pairwise_hinge_ranking_loss([1.0, 0.0], [1, 0], margin=True)
+    with pytest.raises(ValueError, match="both positive and negative"):
+        pairwise_hinge_ranking_loss([1.0], [1])
 
 
 def test_roc_auc_handles_ordering_and_ties():

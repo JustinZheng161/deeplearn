@@ -71,6 +71,14 @@ indices = weighted_sample_indices(sample_weights, sample_count=len(labels), seed
 
 ## Retrieval ranking metrics
 
+`pairwise_hinge_ranking_loss` is a trainable objective for binary ranking: it averages `max(0, margin - positive_score + negative_score)` over every positive-negative pair. This complements ROC-AUC and average precision by directly optimizing score ordering:
+
+```python
+from deeplearn_utils import pairwise_hinge_ranking_loss
+
+loss = pairwise_hinge_ranking_loss(scores, labels, margin=1.0)
+```
+
 For embedding retrieval, `precision_at_k` measures the fraction of top-k results that are relevant, while `ndcg_at_k` rewards relevant results appearing earlier in the ranking. Both complement the existing recall, mean average precision, and mean reciprocal rank helpers:
 
 ```python

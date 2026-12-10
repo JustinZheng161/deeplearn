@@ -21,6 +21,27 @@ def _paired(scores: Sequence[float], labels: Sequence[int]) -> tuple[list[float]
     return [float(score) for score in values], [int(label) for label in targets]
 
 
+def pairwise_hinge_ranking_loss(
+    scores: Sequence[float], labels: Sequence[int], *, margin: float = 1.0
+) -> float:
+    """Return mean pairwise hinge loss for binary ranking scores.
+
+    Every positive-negative pair contributes ``max(0, margin - positive +
+    negative)``. The objective is useful when a model should learn ordering
+    quality directly rather than a fixed classification threshold.
+    """
+    values, targets = _paired(scores, labels)
+    if isinstance(margin, bool) or not isinstance(margin, (int, float)):
+        raise TypeError("margin must be a number")
+    if not math.isfinite(margin) or margin <= 0:
+        raise ValueError("margin must be positive and finite")
+    positives = [score for score, label in zip(values, targets) if label == 1]
+    negatives = [score for score, label in zip(values, targets) if label == 0]
+    losses = [max(0.0, float(margin) - positive + negative)
+              for positive in positives for negative in negatives]
+    return sum(losses) / len(losses)
+
+
 def roc_auc(scores: Sequence[float], labels: Sequence[int]) -> float:
     """Return the probability that a random positive ranks above a negative."""
     values, targets = _paired(scores, labels)
@@ -84,4 +105,4 @@ def best_f1_threshold(scores: Sequence[float], labels: Sequence[int]) -> tuple[f
     return float(best_threshold), float(best_score)
 
 
-__all__ = ["average_precision", "best_f1_threshold", "precision_recall_curve", "roc_auc"]
+__all__ = ["average_precision", "best_f1_threshold", "pairwise_hinge_ranking_loss", "precision_recall_curve", "roc_auc"]
