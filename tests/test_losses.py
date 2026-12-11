@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from deeplearn_utils import binary_focal_loss, binary_focal_loss_with_logits, binary_focal_loss_with_logits_batch, dice_coefficient, dice_loss, dice_loss_batch, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_dice_loss, multiclass_dice_loss_batch, multiclass_lovasz_softmax_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
+from deeplearn_utils import balanced_softmax_loss, balanced_softmax_loss_batch, binary_focal_loss, binary_focal_loss_with_logits, binary_focal_loss_with_logits_batch, dice_coefficient, dice_loss, dice_loss_batch, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_dice_loss, multiclass_dice_loss_batch, multiclass_lovasz_softmax_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
 
 
 def test_binary_focal_logits_matches_probability_form():
@@ -51,6 +51,25 @@ def test_multiclass_focal_logits_is_stable_and_matches_probability_form():
     expected = multiclass_focal_loss([0, 1], probabilities)
     assert multiclass_focal_loss_with_logits([0, 1], logits) == pytest.approx(expected)
     assert math.isfinite(multiclass_focal_loss_with_logits([0], [[1000.0, 0.0]]))
+
+
+def test_balanced_softmax_is_stable_and_batch_matches_item_mean():
+    counts = [100, 10, 1]
+    rows = [[2.0, 1.0, 0.0], [0.0, 2.0, 1.0]]
+    labels = [0, 2]
+    expected = sum(balanced_softmax_loss(label, row, counts) for label, row in zip(labels, rows)) / 2
+    assert balanced_softmax_loss_batch(labels, rows, counts) == pytest.approx(expected)
+    assert math.isfinite(balanced_softmax_loss(2, [1000.0, 0.0, -1000.0], counts))
+    assert balanced_softmax_loss(2, [0.0, 0.0, 0.0], counts) > balanced_softmax_loss(0, [0.0, 0.0, 0.0], counts)
+
+
+def test_balanced_softmax_validates_classes_and_batch_lengths():
+    with pytest.raises(ValueError, match="positive integers"):
+        balanced_softmax_loss(0, [0.0, 0.0], [1, 0])
+    with pytest.raises(ValueError, match="same non-zero length"):
+        balanced_softmax_loss_batch([0], [[0.0, 0.0], [1.0, 0.0]], [1, 1])
+    with pytest.raises(ValueError, match="valid class"):
+        balanced_softmax_loss(2, [0.0, 0.0], [1, 1])
 
 
 def test_multiclass_lovasz_softmax_loss_is_zero_for_perfect_masks():

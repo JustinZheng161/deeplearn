@@ -198,6 +198,14 @@ from deeplearn_utils import multiclass_focal_loss_with_logits
 loss = multiclass_focal_loss_with_logits(labels, logits, gamma=2.0)
 ```
 
+`balanced_softmax_loss` adjusts the logit normalizer with training-set class counts, which is useful for long-tailed classification without explicitly resampling the batch. The batch variant returns the mean over examples:
+
+```python
+from deeplearn_utils import balanced_softmax_loss_batch
+
+loss = balanced_softmax_loss_batch(labels, logits, class_counts=[1200, 240, 30])
+```
+
 ## Retrieval hit rate
 
 `hit_rate_at_k` reports the fraction of queries with at least one relevant result in the first `k` positions, which is useful when a search result needs only one successful match:

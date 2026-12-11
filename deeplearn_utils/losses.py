@@ -134,6 +134,50 @@ def multiclass_focal_loss_with_logits(
     return sum(losses) / len(losses)
 
 
+def balanced_softmax_loss(
+    target: int,
+    logits: Sequence[float],
+    class_counts: Sequence[int],
+) -> float:
+    """Return Balanced Softmax loss for one long-tailed classification item.
+
+    Class frequencies adjust the normalizer in logit space, letting the
+    training objective account for the empirical class prior without first
+    materializing probabilities.
+    """
+    if isinstance(target, bool) or not isinstance(target, int):
+        raise TypeError("target must be an integer class index")
+    values = list(logits)
+    counts = list(class_counts)
+    if len(values) < 2 or len(values) != len(counts):
+        raise ValueError("logits and class_counts must have the same at least-two length")
+    if target < 0 or target >= len(values):
+        raise ValueError("target must be a valid class index")
+    if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) for value in values):
+        raise ValueError("logits must contain finite numbers")
+    if any(isinstance(count, bool) or not isinstance(count, int) or count <= 0 for count in counts):
+        raise ValueError("class_counts must contain positive integers")
+    adjusted = [float(value) + math.log(count) for value, count in zip(values, counts)]
+    maximum = max(adjusted)
+    log_normalizer = maximum + math.log(sum(math.exp(value - maximum) for value in adjusted))
+    return log_normalizer - adjusted[target]
+
+
+def balanced_softmax_loss_batch(
+    targets: Sequence[int],
+    logits: Sequence[Sequence[float]],
+    class_counts: Sequence[int],
+) -> float:
+    """Return mean Balanced Softmax loss across a classification batch."""
+    if isinstance(targets, (str, bytes)) or isinstance(logits, (str, bytes)):
+        raise TypeError("targets and logits must be sequences")
+    labels, rows = list(targets), list(logits)
+    if not labels or len(labels) != len(rows):
+        raise ValueError("targets and logits must have the same non-zero length")
+    losses = [balanced_softmax_loss(target, row, class_counts) for target, row in zip(labels, rows)]
+    return sum(losses) / len(losses)
+
+
 def multiclass_dice_loss(
     targets: Sequence[int],
     probabilities: Sequence[Sequence[float]],
@@ -456,6 +500,8 @@ def dice_loss_batch(
 
 __all__ = [
     "binary_focal_loss",
+    "balanced_softmax_loss",
+    "balanced_softmax_loss_batch",
     "binary_focal_loss_with_logits",
     "binary_focal_loss_with_logits_batch",
     "dice_coefficient",
