@@ -77,6 +77,35 @@ def r2_score(targets: Sequence[float], predictions: Sequence[float]) -> float:
     return 1.0 - residual / total
 
 
+def pseudo_huber_loss(actual: float, predicted: float, *, delta: float = 1.0) -> float:
+    """Return the smooth pseudo-Huber loss for one regression prediction."""
+    for name, value in (("actual", actual), ("predicted", predicted)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise TypeError(f"{name} must be a number")
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite")
+    if isinstance(delta, bool) or not isinstance(delta, (int, float)):
+        raise TypeError("delta must be a number")
+    if not math.isfinite(delta) or delta <= 0:
+        raise ValueError("delta must be positive and finite")
+    scaled_error = (float(actual) - float(predicted)) / float(delta)
+    return float(delta) ** 2 * (math.sqrt(1.0 + scaled_error ** 2) - 1.0)
+
+
+def pseudo_huber_loss_batch(
+    actual: Sequence[float], predicted: Sequence[float], *, delta: float = 1.0
+) -> float:
+    """Return the mean pseudo-Huber loss across a regression batch."""
+    if isinstance(actual, (str, bytes)) or isinstance(predicted, (str, bytes)):
+        raise TypeError("actual and predicted must be sequences")
+    actual_values, predicted_values = list(actual), list(predicted)
+    if not actual_values or len(actual_values) != len(predicted_values):
+        raise ValueError("actual and predicted must be non-empty and have the same length")
+    losses = [pseudo_huber_loss(left, right, delta=delta)
+              for left, right in zip(actual_values, predicted_values)]
+    return sum(losses) / len(losses)
+
+
 def huber_loss(actual: float, predicted: float, *, delta: float = 1.0) -> float:
     """Return the Huber loss for one regression prediction.
 
@@ -177,6 +206,8 @@ def quantile_loss_batch(
 
 __all__ = [
     "huber_loss",
+    "pseudo_huber_loss",
+    "pseudo_huber_loss_batch",
     "huber_loss_batch",
     "log_cosh_loss",
     "log_cosh_loss_batch",

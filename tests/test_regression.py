@@ -7,6 +7,8 @@ from deeplearn_utils import (
     log_cosh_loss_batch,
     mean_absolute_error,
     mean_squared_error,
+    pseudo_huber_loss,
+    pseudo_huber_loss_batch,
     quantile_loss,
     quantile_loss_batch,
     r2_score,
@@ -62,6 +64,24 @@ def test_log_cosh_loss_validates_scalar_inputs():
         log_cosh_loss(float("nan"), 1.0)
     with pytest.raises(ValueError):
         log_cosh_loss_batch([], [])
+
+
+def test_pseudo_huber_loss_is_smooth_and_robust():
+    assert pseudo_huber_loss(2.0, 2.0) == pytest.approx(0.0)
+    assert pseudo_huber_loss(1.0, 0.0, delta=2.0) == pytest.approx(4.0 * (math.sqrt(1.25) - 1.0))
+    assert pseudo_huber_loss(0.0, 100.0) < 100.0
+    assert pseudo_huber_loss_batch([0.0, 0.0], [1.0, 2.0]) == pytest.approx(
+        (pseudo_huber_loss(0.0, 1.0) + pseudo_huber_loss(0.0, 2.0)) / 2
+    )
+
+
+def test_pseudo_huber_validates_inputs():
+    with pytest.raises(ValueError, match="positive"):
+        pseudo_huber_loss(0.0, 1.0, delta=0)
+    with pytest.raises(TypeError, match="number"):
+        pseudo_huber_loss(0.0, 1.0, delta=True)
+    with pytest.raises(ValueError, match="same length"):
+        pseudo_huber_loss_batch([0.0], [1.0, 2.0])
 
 
 def test_huber_loss_uses_quadratic_and_linear_regions():

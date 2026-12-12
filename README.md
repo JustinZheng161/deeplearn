@@ -608,6 +608,15 @@ loss = lovasz_hinge_loss(mask, predicted_logits)
 
 ## Regression losses
 
+`pseudo_huber_loss` is a smooth robust regression objective: it behaves quadratically near zero error and approximately linearly for large errors, while remaining differentiable at the transition. The batch variant averages aligned examples:
+
+```python
+from deeplearn_utils import pseudo_huber_loss_batch
+
+loss = pseudo_huber_loss_batch(targets, predictions, delta=1.0)
+```
+
+
 `huber_loss` combines a quadratic penalty for small errors with a linear penalty for large errors, making it useful when regression data contains outliers. `huber_loss_batch` returns the mean over a batch:
 
 ```python
