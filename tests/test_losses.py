@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from deeplearn_utils import balanced_softmax_loss, balanced_softmax_loss_batch, binary_focal_loss, binary_focal_loss_with_logits, binary_focal_loss_with_logits_batch, dice_coefficient, dice_loss, dice_loss_batch, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_dice_loss, multiclass_dice_loss_batch, multiclass_lovasz_softmax_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
+from deeplearn_utils import balanced_softmax_loss, balanced_softmax_loss_batch, binary_dice_bce_loss, binary_dice_bce_loss_batch, binary_focal_loss, binary_focal_loss_with_logits, binary_focal_loss_with_logits_batch, dice_coefficient, dice_loss, dice_loss_batch, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_dice_loss, multiclass_dice_loss_batch, multiclass_lovasz_softmax_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
 
 
 def test_binary_focal_logits_matches_probability_form():
@@ -70,6 +70,27 @@ def test_balanced_softmax_validates_classes_and_batch_lengths():
         balanced_softmax_loss_batch([0], [[0.0, 0.0], [1.0, 0.0]], [1, 1])
     with pytest.raises(ValueError, match="valid class"):
         balanced_softmax_loss(2, [0.0, 0.0], [1, 1])
+
+
+def test_binary_dice_bce_loss_combines_pixel_and_overlap_terms():
+    targets = [1, 0, 1, 0]
+    probabilities = [0.9, 0.1, 0.6, 0.4]
+    assert binary_dice_bce_loss(targets, probabilities, bce_weight=1.0) == pytest.approx(
+        -sum(math.log(value) for value in [0.9, 0.9, 0.6, 0.6]) / 4
+    )
+    assert binary_dice_bce_loss([1, 0], [1.0, 0.0], smooth=0) == pytest.approx(0.0)
+    assert binary_dice_bce_loss_batch([targets, targets], [probabilities, probabilities]) == pytest.approx(
+        binary_dice_bce_loss(targets, probabilities)
+    )
+
+
+def test_binary_dice_bce_validates_weights_and_shapes():
+    with pytest.raises(ValueError, match="between zero and one"):
+        binary_dice_bce_loss([1], [0.5], bce_weight=2)
+    with pytest.raises(ValueError, match="same non-zero length"):
+        binary_dice_bce_loss([1], [])
+    with pytest.raises(ValueError, match="same batch size"):
+        binary_dice_bce_loss_batch([[1]], [], bce_weight=0.5)
 
 
 def test_multiclass_lovasz_softmax_loss_is_zero_for_perfect_masks():

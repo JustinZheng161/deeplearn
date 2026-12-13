@@ -470,6 +470,54 @@ def multiclass_lovasz_softmax_loss(
     return sum(losses) / len(losses)
 
 
+def binary_dice_bce_loss(
+    targets: Sequence[float],
+    probabilities: Sequence[float],
+    *,
+    bce_weight: float = 0.5,
+    smooth: float = 1.0,
+    epsilon: float = 1e-15,
+) -> float:
+    """Return a weighted binary cross-entropy plus Dice segmentation loss."""
+    labels, scores = list(targets), list(probabilities)
+    if not labels or len(labels) != len(scores):
+        raise ValueError("targets and probabilities must have the same non-zero length")
+    if isinstance(bce_weight, bool) or not isinstance(bce_weight, (int, float)):
+        raise TypeError("bce_weight must be a number")
+    if not math.isfinite(bce_weight) or not 0 <= bce_weight <= 1:
+        raise ValueError("bce_weight must be between zero and one")
+    if isinstance(epsilon, bool) or not isinstance(epsilon, (int, float)):
+        raise TypeError("epsilon must be a number")
+    if not math.isfinite(epsilon) or not 0 < epsilon < 0.5:
+        raise ValueError("epsilon must be between zero and one half")
+    target_values = [_probability(value, "targets") for value in labels]
+    probability_values = [_probability(value, "probabilities") for value in scores]
+    clipped = [min(max(value, epsilon), 1.0 - epsilon) for value in probability_values]
+    bce = -sum(target * math.log(probability) + (1.0 - target) * math.log(1.0 - probability)
+               for target, probability in zip(target_values, clipped)) / len(labels)
+    dice = dice_loss(target_values, probability_values, smooth=smooth)
+    return float(bce_weight) * bce + (1.0 - float(bce_weight)) * dice
+
+
+def binary_dice_bce_loss_batch(
+    targets: Sequence[Sequence[float]],
+    probabilities: Sequence[Sequence[float]],
+    *,
+    bce_weight: float = 0.5,
+    smooth: float = 1.0,
+    epsilon: float = 1e-15,
+) -> float:
+    """Return the mean binary Dice+BCE loss over flattened masks."""
+    if isinstance(targets, (str, bytes)) or isinstance(probabilities, (str, bytes)):
+        raise TypeError("targets and probabilities must be sequences of masks")
+    target_rows, probability_rows = list(targets), list(probabilities)
+    if not target_rows or len(target_rows) != len(probability_rows):
+        raise ValueError("targets and probabilities must be non-empty and have the same batch size")
+    losses = [binary_dice_bce_loss(target, prediction, bce_weight=bce_weight, smooth=smooth, epsilon=epsilon)
+              for target, prediction in zip(target_rows, probability_rows)]
+    return sum(losses) / len(losses)
+
+
 def dice_loss(
     targets: Sequence[float], probabilities: Sequence[float], *, smooth: float = 1.0
 ) -> float:
@@ -499,6 +547,8 @@ def dice_loss_batch(
 
 
 __all__ = [
+    "binary_dice_bce_loss",
+    "binary_dice_bce_loss_batch",
     "binary_focal_loss",
     "balanced_softmax_loss",
     "balanced_softmax_loss_batch",

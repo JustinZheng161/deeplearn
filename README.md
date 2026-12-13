@@ -556,6 +556,15 @@ clipped_gradients, original_norm = clip_by_global_norm(gradients, max_norm=1.0)
 
 ## Segmentation losses
 
+`binary_dice_bce_loss` combines pixel-wise binary cross-entropy with soft Dice loss. The `bce_weight` parameter balances probability calibration against overlap quality, while the batch variant averages each flattened mask equally:
+
+```python
+from deeplearn_utils import binary_dice_bce_loss_batch
+
+loss = binary_dice_bce_loss_batch(masks, predicted_masks, bce_weight=0.5)
+```
+
+
 `tversky_loss` extends Dice-style overlap losses with separate weights for false positives and false negatives, which is useful for imbalanced foreground segmentation:
 
 ```python
