@@ -29,6 +29,8 @@ def pairwise_hinge_ranking_loss(
     Every positive-negative pair contributes ``max(0, margin - positive +
     negative)``. The objective is useful when a model should learn ordering
     quality directly rather than a fixed classification threshold.
+
+    Runs in O(n log n) time and O(n) memory without constructing pairs.
     """
     values, targets = _paired(scores, labels)
     if isinstance(margin, bool) or not isinstance(margin, (int, float)):
@@ -36,10 +38,52 @@ def pairwise_hinge_ranking_loss(
     if not math.isfinite(margin) or margin <= 0:
         raise ValueError("margin must be positive and finite")
     positives = [score for score, label in zip(values, targets) if label == 1]
-    negatives = [score for score, label in zip(values, targets) if label == 0]
-    losses = [max(0.0, float(margin) - positive + negative)
-              for positive in positives for negative in negatives]
-    return sum(losses) / len(losses)
+    negatives = sorted(score for score, label in zip(values, targets) if label == 0)
+    negative_count = len(negatives)
+    pair_count = len(positives) * negative_count
+
+    def scaled_difference(upper: float, lower: float, weight: float) -> float:
+        gap = upper - lower
+        if math.isfinite(gap):
+            return gap * weight
+        # A finite pair difference can overflow before averaging. Apply the
+        # factor to each side first only when direct subtraction overflowed.
+        return upper * weight - lower * weight
+
+    # Translated suffix sums avoid subtracting two large absolute score sums.
+    # suffix[i] = sum_{j >= i}(negative[j] - negative[i]) / pair_count.
+    suffix = [0.0] * negative_count
+    for i in range(negative_count - 2, -1, -1):
+        weight = (negative_count - i - 1) / pair_count
+        suffix[i] = suffix[i + 1] + scaled_difference(negatives[i + 1], negatives[i], weight)
+
+    def contribution(positive: float) -> float:
+        lo, hi = 0, negative_count
+        while lo < hi:
+            mid = (lo + hi) // 2
+            # Search by comparing the gap to the margin. Computing the
+            # threshold as positive - margin rounds away small margins
+            # if the scores have a large common offset.
+            if negatives[mid] - positive <= -margin:
+                lo = mid + 1
+            else:
+                hi = mid
+        if lo == negative_count:
+            return 0.0
+        weight = (negative_count - lo) / pair_count
+        difference = negatives[lo] - positive
+        first = difference + margin
+        if math.isfinite(first):
+            offset = first * weight
+        else:
+            offset = scaled_difference(negatives[lo], positive, weight) + margin * weight
+        return suffix[lo] + max(0.0, offset)
+
+    try:
+        return math.fsum(contribution(positive) for positive in positives)
+    except OverflowError:
+        # All contributions are nonnegative.
+        return math.inf
 
 
 def roc_auc(scores: Sequence[float], labels: Sequence[int]) -> float:
@@ -89,20 +133,28 @@ def average_precision(scores: Sequence[float], labels: Sequence[int]) -> float:
 
 
 def best_f1_threshold(scores: Sequence[float], labels: Sequence[int]) -> tuple[float, float]:
-    """Return the score threshold and F1 maximizing binary predictions."""
+    """Return the maximum F1 threshold for predictions with score >= threshold.
+
+    For equal maxima, return the highest score threshold. Tied scores are
+    considered as a group; the sweep takes O(n log n) time.
+    """
     values, targets = _paired(scores, labels)
-    thresholds = sorted(set(values), reverse=True)
-    best_threshold, best_score = thresholds[-1], -1.0
-    for threshold in thresholds:
-        predicted = [score >= threshold for score in values]
-        true_positive = sum(predicted[index] and targets[index] for index in range(len(values)))
-        false_positive = sum(predicted[index] and not targets[index] for index in range(len(values)))
-        false_negative = sum(not predicted[index] and targets[index] for index in range(len(values)))
-        denominator = 2 * true_positive + false_positive + false_negative
-        score = 2 * true_positive / denominator if denominator else 0.0
-        if score > best_score:
-            best_threshold, best_score = threshold, score
-    return float(best_threshold), float(best_score)
+    order = sorted(range(len(values)), key=values.__getitem__, reverse=True)
+    total_positive = sum(targets)
+    best_threshold = values[order[0]]
+    best_numerator, best_denominator = 0, 1
+    true_positive = 0
+    for position, index in enumerate(order):
+        true_positive += targets[index]
+        score = values[index]
+        if position + 1 < len(order) and score == values[order[position + 1]]:
+            continue
+        # F1 = 2 TP / (number predicted positive + number actually positive).
+        numerator, denominator = 2 * true_positive, position + 1 + total_positive
+        if numerator * best_denominator > best_numerator * denominator:
+            best_threshold = score
+            best_numerator, best_denominator = numerator, denominator
+    return best_threshold, best_numerator / best_denominator
 
 
 __all__ = ["average_precision", "best_f1_threshold", "pairwise_hinge_ranking_loss", "precision_recall_curve", "roc_auc"]

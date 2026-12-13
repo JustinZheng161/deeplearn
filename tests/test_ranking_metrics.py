@@ -60,3 +60,45 @@ def test_scores_must_be_finite_and_lengths_must_match():
         roc_auc([0.1], [0, 1])
     with pytest.raises(ValueError):
         roc_auc([float("nan"), 0.2], [1, 0])
+
+
+def test_pairwise_hinge_preserves_large_offset_and_averages_without_overflow():
+    # Equal scores still pay the full unit margin, even at huge magnitudes.
+    assert pairwise_hinge_ranking_loss([1e308, 1e308], [1, 0]) == 1.0
+    # One pair difference overflows by itself, but the mean is representable.
+    assert pairwise_hinge_ranking_loss([-1e308, -1e308, 1e308], [1, 0, 0]) == 1e308
+    assert pairwise_hinge_ranking_loss([1e308, -1e308], [1, 0]) == 0.0
+
+
+def test_best_f1_keeps_highest_maximizer_and_never_splits_equal_scores():
+    # Highest and lowest thresholds both obtain 2/3 F1.
+    assert best_f1_threshold([4.0, 3.0, 2.0, 1.0], [1, 0, 0, 1]) == (4.0, 2 / 3)
+    # Predictions cannot distinguish observations with tied scores.
+    assert best_f1_threshold([0.7, 0.7, 0.7], [1, 0, 1]) == (0.7, 0.8)
+
+
+def test_sorted_ranking_algorithms_match_exact_exhaustive_oracles():
+    from fractions import Fraction
+    from random import Random
+
+    rng = Random(22813)
+    for _ in range(240):
+        n = rng.randrange(2, 48)
+        labels = [0, 1] + [rng.randrange(2) for _ in range(n - 2)]
+        rng.shuffle(labels)
+        scores = [rng.randrange(-56, 57) / 16 for _ in range(n)]
+        margin = rng.randrange(1, 36) / 8
+        pos = [Fraction(score) for score, label in zip(scores, labels) if label]
+        neg = [Fraction(score) for score, label in zip(scores, labels) if not label]
+        exact = sum(max(0, Fraction(margin) + q - p) for p in pos for q in neg)
+        exact /= len(pos) * len(neg)
+        assert pairwise_hinge_ranking_loss(scores, labels, margin=margin) == pytest.approx(float(exact), abs=1e-13)
+
+        def score(threshold):
+            marked = [label for value, label in zip(scores, labels) if value >= threshold]
+            return Fraction(2 * sum(marked), len(marked) + sum(labels))
+
+        expected_value, expected_threshold = max((score(x), x) for x in set(scores))
+        returned_threshold, returned_value = best_f1_threshold(scores, labels)
+        assert returned_threshold == expected_threshold
+        assert returned_value == float(expected_value)
