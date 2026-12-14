@@ -654,6 +654,16 @@ mse = mean_squared_error(targets, predictions)
 r2 = r2_score(targets, predictions)
 ```
 
+`masked_mean_squared_error` and `masked_mean_absolute_error` accept a boolean `valid_mask`, which is useful for padded sequences or targets with missing positions. Only entries marked `True` contribute to the average:
+
+```python
+from deeplearn_utils import masked_mean_squared_error
+
+loss = masked_mean_squared_error(targets, predictions, valid_mask)
+```
+
+`masked_huber_loss` uses the same mask while limiting the influence of large residuals with `delta`.
+
 ## Classification metrics
 
 The dependency-free metrics module provides `accuracy`, `balanced_accuracy`, `cohen_kappa`, `confusion_matrix`, `precision_recall_f1`, `macro_f1`, `matthews_correlation`, and `top_k_accuracy`. They accept ordinary Python sequences, validate shapes and labels, and return JSON-friendly values for experiment reports. `balanced_accuracy` weights each observed class equally, which is useful for imbalanced validation sets.

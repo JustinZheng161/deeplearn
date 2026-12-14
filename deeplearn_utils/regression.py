@@ -42,6 +42,52 @@ def mean_squared_error(targets: Sequence[float], predictions: Sequence[float]) -
     return sum((target - prediction) ** 2 for target, prediction in zip(actual, predicted)) / len(actual)
 
 
+def _masked_pair(
+    targets: Sequence[float], predictions: Sequence[float], valid_mask: Sequence[bool]
+) -> tuple[list[float], list[float]]:
+    actual, predicted = _pair(targets, predictions)
+    if isinstance(valid_mask, (str, bytes)):
+        raise TypeError("valid_mask must be a boolean sequence")
+    mask = list(valid_mask)
+    if len(mask) != len(actual):
+        raise ValueError("valid_mask must have the same length as targets")
+    if any(not isinstance(value, bool) for value in mask):
+        raise TypeError("valid_mask must contain only booleans")
+    selected = [(target, prediction) for target, prediction, valid in zip(actual, predicted, mask) if valid]
+    if not selected:
+        raise ValueError("valid_mask must select at least one value")
+    return [target for target, _ in selected], [prediction for _, prediction in selected]
+
+
+def masked_mean_squared_error(
+    targets: Sequence[float], predictions: Sequence[float], valid_mask: Sequence[bool]
+) -> float:
+    """Return mean squared error over entries where ``valid_mask`` is true."""
+    actual, predicted = _masked_pair(targets, predictions, valid_mask)
+    return sum((target - prediction) ** 2 for target, prediction in zip(actual, predicted)) / len(actual)
+
+
+def masked_mean_absolute_error(
+    targets: Sequence[float], predictions: Sequence[float], valid_mask: Sequence[bool]
+) -> float:
+    """Return mean absolute error over entries where ``valid_mask`` is true."""
+    actual, predicted = _masked_pair(targets, predictions, valid_mask)
+    return sum(abs(target - prediction) for target, prediction in zip(actual, predicted)) / len(actual)
+
+
+def masked_huber_loss(
+    targets: Sequence[float],
+    predictions: Sequence[float],
+    valid_mask: Sequence[bool],
+    *,
+    delta: float = 1.0,
+) -> float:
+    """Return mean Huber loss over entries where ``valid_mask`` is true."""
+    actual, predicted = _masked_pair(targets, predictions, valid_mask)
+    return sum(huber_loss(target, prediction, delta=delta)
+               for target, prediction in zip(actual, predicted)) / len(actual)
+
+
 def log_cosh_loss(actual: float, predicted: float) -> float:
     """Return the stable log-cosh loss for one regression prediction."""
     if isinstance(actual, bool) or not isinstance(actual, (int, float)):
@@ -211,6 +257,9 @@ __all__ = [
     "huber_loss_batch",
     "log_cosh_loss",
     "log_cosh_loss_batch",
+    "masked_mean_absolute_error",
+    "masked_mean_squared_error",
+    "masked_huber_loss",
     "mean_absolute_error",
     "mean_squared_error",
     "quantile_loss",

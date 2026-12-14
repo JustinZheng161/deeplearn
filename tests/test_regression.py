@@ -7,6 +7,9 @@ from deeplearn_utils import (
     log_cosh_loss_batch,
     mean_absolute_error,
     mean_squared_error,
+    masked_huber_loss,
+    masked_mean_absolute_error,
+    masked_mean_squared_error,
     pseudo_huber_loss,
     pseudo_huber_loss_batch,
     quantile_loss,
@@ -22,6 +25,24 @@ def test_regression_metrics_match_reference_values():
     assert mean_absolute_error(targets, predictions) == pytest.approx(5 / 6)
     assert mean_squared_error(targets, predictions) == pytest.approx(0.75)
     assert r2_score(targets, predictions) == pytest.approx(29 / 56)
+
+
+def test_masked_regression_metrics_ignore_invalid_positions():
+    targets = [1.0, 100.0, 4.0]
+    predictions = [2.0, -100.0, 1.0]
+    valid_mask = [True, False, True]
+    assert masked_mean_squared_error(targets, predictions, valid_mask) == pytest.approx(5.0)
+    assert masked_mean_absolute_error(targets, predictions, valid_mask) == pytest.approx(2.0)
+    assert masked_huber_loss(targets, predictions, valid_mask, delta=1.0) == pytest.approx(1.5)
+
+
+def test_masked_regression_metrics_validate_mask_shape_and_values():
+    with pytest.raises(ValueError, match="same length"):
+        masked_mean_squared_error([1.0], [1.0], [True, False])
+    with pytest.raises(TypeError, match="booleans"):
+        masked_mean_absolute_error([1.0], [2.0], [1])
+    with pytest.raises(ValueError, match="at least one"):
+        masked_mean_squared_error([1.0], [2.0], [False])
 
 
 def test_log_cosh_loss_is_smooth_and_stable_for_large_errors():
