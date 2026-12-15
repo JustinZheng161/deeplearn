@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from deeplearn_utils import balanced_softmax_loss, balanced_softmax_loss_batch, binary_dice_bce_loss, binary_dice_bce_loss_batch, binary_focal_loss, binary_focal_loss_with_logits, binary_focal_loss_with_logits_batch, dice_coefficient, dice_loss, dice_loss_batch, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_dice_loss, multiclass_dice_loss_batch, multiclass_lovasz_softmax_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
+from deeplearn_utils import balanced_softmax_loss, balanced_softmax_loss_batch, binary_dice_bce_loss, binary_dice_bce_loss_batch, binary_focal_loss, soft_f1_loss, soft_f1_loss_batch, binary_focal_loss_with_logits, binary_focal_loss_with_logits_batch, dice_coefficient, dice_loss, dice_loss_batch, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_dice_loss, multiclass_dice_loss_batch, multiclass_lovasz_softmax_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
 
 
 def test_binary_focal_logits_matches_probability_form():
@@ -70,6 +70,23 @@ def test_balanced_softmax_validates_classes_and_batch_lengths():
         balanced_softmax_loss_batch([0], [[0.0, 0.0], [1.0, 0.0]], [1, 1])
     with pytest.raises(ValueError, match="valid class"):
         balanced_softmax_loss(2, [0.0, 0.0], [1, 1])
+
+
+def test_soft_f1_loss_rewards_perfect_predictions_and_supports_beta():
+    targets = [1, 0, 1, 0]
+    probabilities = [1.0, 0.0, 1.0, 0.0]
+    assert soft_f1_loss(targets, probabilities, smooth=0) == pytest.approx(0.0)
+    assert soft_f1_loss(targets, [0.8, 0.2, 0.8, 0.2], beta=2.0) > 0.0
+    assert soft_f1_loss_batch([targets, targets], [probabilities, probabilities], smooth=0) == pytest.approx(0.0)
+
+
+def test_soft_f1_loss_validates_beta_smooth_and_batch_shapes():
+    with pytest.raises(ValueError, match="positive"):
+        soft_f1_loss([1], [0.5], beta=0)
+    with pytest.raises(ValueError, match="non-negative"):
+        soft_f1_loss([1], [0.5], smooth=-1)
+    with pytest.raises(ValueError, match="same batch size"):
+        soft_f1_loss_batch([[1]], [], beta=1.0)
 
 
 def test_binary_dice_bce_loss_combines_pixel_and_overlap_terms():

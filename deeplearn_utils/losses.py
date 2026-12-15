@@ -470,6 +470,54 @@ def multiclass_lovasz_softmax_loss(
     return sum(losses) / len(losses)
 
 
+def soft_f1_loss(
+    targets: Sequence[float],
+    probabilities: Sequence[float],
+    *,
+    beta: float = 1.0,
+    smooth: float = 1.0,
+) -> float:
+    """Return a differentiable loss based on the soft F-beta score."""
+    labels, scores = list(targets), list(probabilities)
+    if not labels or len(labels) != len(scores):
+        raise ValueError("targets and probabilities must have the same non-zero length")
+    if isinstance(beta, bool) or not isinstance(beta, (int, float)):
+        raise TypeError("beta must be a number")
+    if not math.isfinite(beta) or beta <= 0:
+        raise ValueError("beta must be positive and finite")
+    if isinstance(smooth, bool) or not isinstance(smooth, (int, float)):
+        raise TypeError("smooth must be a number")
+    if not math.isfinite(smooth) or smooth < 0:
+        raise ValueError("smooth must be finite and non-negative")
+    target_values = [_probability(value, "targets") for value in labels]
+    probability_values = [_probability(value, "probabilities") for value in scores]
+    true_positive = sum(target * probability for target, probability in zip(target_values, probability_values))
+    false_positive = sum((1.0 - target) * probability for target, probability in zip(target_values, probability_values))
+    false_negative = sum(target * (1.0 - probability) for target, probability in zip(target_values, probability_values))
+    beta_squared = float(beta) ** 2
+    numerator = (1.0 + beta_squared) * true_positive + smooth
+    denominator = numerator + beta_squared * false_negative + false_positive + smooth
+    return 1.0 - numerator / denominator
+
+
+def soft_f1_loss_batch(
+    targets: Sequence[Sequence[float]],
+    probabilities: Sequence[Sequence[float]],
+    *,
+    beta: float = 1.0,
+    smooth: float = 1.0,
+) -> float:
+    """Return the mean soft F-beta loss across flattened binary masks."""
+    if isinstance(targets, (str, bytes)) or isinstance(probabilities, (str, bytes)):
+        raise TypeError("targets and probabilities must be sequences of masks")
+    target_rows, probability_rows = list(targets), list(probabilities)
+    if not target_rows or len(target_rows) != len(probability_rows):
+        raise ValueError("targets and probabilities must be non-empty and have the same batch size")
+    losses = [soft_f1_loss(target, prediction, beta=beta, smooth=smooth)
+              for target, prediction in zip(target_rows, probability_rows)]
+    return sum(losses) / len(losses)
+
+
 def binary_dice_bce_loss(
     targets: Sequence[float],
     probabilities: Sequence[float],
@@ -548,6 +596,8 @@ def dice_loss_batch(
 
 __all__ = [
     "binary_dice_bce_loss",
+    "soft_f1_loss",
+    "soft_f1_loss_batch",
     "binary_dice_bce_loss_batch",
     "binary_focal_loss",
     "balanced_softmax_loss",
