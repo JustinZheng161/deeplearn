@@ -111,7 +111,7 @@ from .distillation import distillation_kl, distillation_loss, hard_cross_entropy
 from .positional import add_position_encoding, learned_position_lookup, rotate_pair, rotate_sequence, rotary_frequencies, sinusoidal_encoding
 from .ranking_metrics import average_precision, best_f1_threshold, pairwise_hinge_ranking_loss, precision_recall_curve, roc_auc
 from .calibration_metrics import adaptive_calibration_error, classwise_calibration_error
-from .multilabel import hamming_loss, jaccard_score, micro_f1, multilabel_macro_f1, subset_accuracy, threshold_predictions
+from .multilabel import asymmetric_multilabel_loss, hamming_loss, jaccard_score, micro_f1, multilabel_macro_f1, subset_accuracy, threshold_predictions
 from .sparse_losses import sparse_brier_score, sparse_cross_entropy, sparse_entropy, sparse_focal_loss, support_size, top_k_mass, top_probability
 from .augmentation import (
     add_gaussian_noise,
@@ -385,6 +385,7 @@ __all__ = [
     "adaptive_calibration_error",
     "classwise_calibration_error",
     "hamming_loss",
+    "asymmetric_multilabel_loss",
     "jaccard_score",
     "micro_f1",
     "multilabel_macro_f1",

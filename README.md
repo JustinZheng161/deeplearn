@@ -994,6 +994,14 @@ predicted = threshold_predictions(probabilities, threshold=0.4)
 score = micro_f1(predicted, target_indicators)
 ```
 
+`asymmetric_multilabel_loss` is a training objective for imbalanced multi-label outputs. It clips easy negative probabilities and applies separate focusing powers to positive and negative labels:
+
+```python
+from deeplearn_utils import asymmetric_multilabel_loss
+
+loss = asymmetric_multilabel_loss(target_indicators, probabilities, gamma_negative=4.0)
+```
+
 Run the test suite with:
 
 ```bash

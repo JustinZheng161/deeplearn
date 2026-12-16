@@ -44,6 +44,53 @@ def threshold_predictions(probabilities: Sequence[Sequence[float]], threshold: f
     return [[int(value >= threshold) for value in row] for row in rows]
 
 
+def asymmetric_multilabel_loss(
+    targets: Sequence[Sequence[int]],
+    probabilities: Sequence[Sequence[float]],
+    *,
+    gamma_positive: float = 0.0,
+    gamma_negative: float = 4.0,
+    clip: float = 0.05,
+    epsilon: float = 1e-8,
+) -> float:
+    """Return Asymmetric Loss for independent multi-label probabilities.
+
+    Easy negative labels can dominate ordinary binary cross-entropy. This
+    objective clips their contribution and applies a separate focusing power,
+    while retaining an independently configurable positive-label power.
+    """
+    expected = _binary(targets, "targets")
+    scores = _matrix(probabilities, "probabilities")
+    if len(expected) != len(scores) or len(expected[0]) != len(scores[0]):
+        raise ValueError("targets and probabilities must have the same shape")
+    for name, value in (("gamma_positive", gamma_positive), ("gamma_negative", gamma_negative)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise TypeError(f"{name} must be a number")
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f"{name} must be finite and non-negative")
+    if isinstance(clip, bool) or not isinstance(clip, (int, float)):
+        raise TypeError("clip must be a number")
+    if not math.isfinite(clip) or not 0 <= clip < 1:
+        raise ValueError("clip must be between zero inclusive and one exclusive")
+    if isinstance(epsilon, bool) or not isinstance(epsilon, (int, float)):
+        raise TypeError("epsilon must be a number")
+    if not math.isfinite(epsilon) or not 0 < epsilon < 0.5:
+        raise ValueError("epsilon must be between zero and one half")
+    losses = []
+    for target_row, probability_row in zip(expected, scores):
+        for target, probability in zip(target_row, probability_row):
+            if not 0 <= probability <= 1:
+                raise ValueError("probabilities must be between zero and one")
+            positive_probability = min(max(probability, epsilon), 1.0 - epsilon)
+            negative_probability = min(1.0 - positive_probability + float(clip), 1.0 - epsilon)
+            if target:
+                loss = -((1.0 - positive_probability) ** float(gamma_positive)) * math.log(positive_probability)
+            else:
+                loss = -(negative_probability ** float(gamma_negative)) * math.log(negative_probability)
+            losses.append(loss)
+    return sum(losses) / len(losses)
+
+
 def hamming_loss(predictions: Sequence[Sequence[int]], targets: Sequence[Sequence[int]]) -> float:
     """Return the fraction of incorrectly predicted labels."""
     predicted, expected = _paired(predictions, targets)
@@ -106,4 +153,4 @@ def micro_f1(predictions: Sequence[Sequence[int]], targets: Sequence[Sequence[in
     return 2 * true_positive / denominator if denominator else 1.0
 
 
-__all__ = ["hamming_loss", "jaccard_score", "micro_f1", "multilabel_macro_f1", "subset_accuracy", "threshold_predictions"]
+__all__ = ["asymmetric_multilabel_loss", "hamming_loss", "jaccard_score", "micro_f1", "multilabel_macro_f1", "subset_accuracy", "threshold_predictions"]

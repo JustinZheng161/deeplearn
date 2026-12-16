@@ -1,6 +1,6 @@
 import pytest
 
-from deeplearn_utils import hamming_loss, jaccard_score, micro_f1, multilabel_macro_f1, subset_accuracy, threshold_predictions
+from deeplearn_utils import asymmetric_multilabel_loss, hamming_loss, jaccard_score, micro_f1, multilabel_macro_f1, subset_accuracy, threshold_predictions
 
 
 PREDICTIONS = [[1, 0, 1], [0, 1, 0], [1, 1, 0]]
@@ -48,3 +48,22 @@ def test_threshold_predictions_validates_probability_range():
         threshold_predictions([[1.2]])
     with pytest.raises(ValueError):
         threshold_predictions([[0.5]], threshold=1.1)
+
+
+def test_asymmetric_multilabel_loss_downweights_easy_negative_labels():
+    targets = [[1, 0], [0, 1]]
+    easy = [[0.9, 0.01], [0.01, 0.9]]
+    hard = [[0.9, 0.4], [0.4, 0.9]]
+    assert asymmetric_multilabel_loss(targets, easy) < asymmetric_multilabel_loss(targets, hard)
+    assert asymmetric_multilabel_loss(targets, targets) < 0.01
+
+
+def test_asymmetric_multilabel_loss_validates_parameters_and_shapes():
+    with pytest.raises(ValueError, match="same shape"):
+        asymmetric_multilabel_loss([[1]], [[0.5, 0.5]])
+    with pytest.raises(ValueError, match="gamma_negative"):
+        asymmetric_multilabel_loss([[1]], [[0.5]], gamma_negative=-1)
+    with pytest.raises(ValueError, match="clip"):
+        asymmetric_multilabel_loss([[1]], [[0.5]], clip=1)
+    with pytest.raises(ValueError, match="probabilities"):
+        asymmetric_multilabel_loss([[1]], [[1.2]])
