@@ -1,6 +1,20 @@
 import pytest
 
-from deeplearn_utils import one_cycle_lr, warmup_cosine_decay
+from deeplearn_utils import one_cycle_lr, triangular_cyclic_lr, warmup_cosine_decay
+
+
+def test_triangular_cycle_repeats_between_base_and_maximum():
+    values = [triangular_cyclic_lr(step, cycle_steps=5, base_lr=0.1, max_lr=1.0) for step in range(10)]
+    assert values == pytest.approx([0.1, 0.55, 1.0, 0.55, 0.1, 0.1, 0.55, 1.0, 0.55, 0.1])
+
+
+def test_triangular_cycle_validates_configuration():
+    with pytest.raises(ValueError, match="at least two"):
+        triangular_cyclic_lr(0, cycle_steps=1, base_lr=0.1, max_lr=1.0)
+    with pytest.raises(ValueError, match="max_lr"):
+        triangular_cyclic_lr(0, cycle_steps=4, base_lr=1.0, max_lr=0.1)
+    with pytest.raises(ValueError, match="non-negative"):
+        triangular_cyclic_lr(-1, cycle_steps=4, base_lr=0.1, max_lr=1.0)
 
 
 def test_one_cycle_rises_then_decays_to_final_rate():

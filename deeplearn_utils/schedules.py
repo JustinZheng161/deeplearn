@@ -60,6 +60,31 @@ def one_cycle_lr(
     return float(final_lr + (max_lr - final_lr) * cosine)
 
 
+def triangular_cyclic_lr(
+    step: int,
+    *,
+    cycle_steps: int,
+    base_lr: float,
+    max_lr: float,
+) -> float:
+    """Return a linear triangular cyclic learning rate."""
+    if isinstance(step, bool) or not isinstance(step, int) or step < 0:
+        raise ValueError("step must be a non-negative integer")
+    if isinstance(cycle_steps, bool) or not isinstance(cycle_steps, int) or cycle_steps < 2:
+        raise ValueError("cycle_steps must be an integer of at least two")
+    for name, value in (("base_lr", base_lr), ("max_lr", max_lr)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"{name} must be finite")
+        if value < 0:
+            raise ValueError(f"{name} must be non-negative")
+    if max_lr < base_lr:
+        raise ValueError("max_lr must not be less than base_lr")
+    phase = step % cycle_steps
+    midpoint = (cycle_steps - 1) / 2.0
+    progress = phase / midpoint if phase <= midpoint else (cycle_steps - 1 - phase) / midpoint
+    return float(base_lr + (max_lr - base_lr) * progress)
+
+
 def _validate_one_cycle(
     step: int,
     total_steps: int,

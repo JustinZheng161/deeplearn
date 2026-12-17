@@ -8,7 +8,7 @@ from .reproducibility import (
     seed_everything,
 )
 from .data import class_balanced_weights, stratified_kfold, stratified_split, weighted_sample_indices
-from .schedules import cosine_restart, inverse_sqrt_decay, one_cycle_lr, polynomial_decay, warmup_cosine_decay
+from .schedules import cosine_restart, inverse_sqrt_decay, one_cycle_lr, polynomial_decay, triangular_cyclic_lr, warmup_cosine_decay
 from .regression import (
     huber_loss,
     huber_loss_batch,
@@ -184,6 +184,7 @@ __all__ = [
     "weighted_sample_indices",
     "one_cycle_lr",
     "warmup_cosine_decay",
+    "triangular_cyclic_lr",
     "cosine_restart",
     "inverse_sqrt_decay",
     "polynomial_decay",

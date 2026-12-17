@@ -27,6 +27,16 @@ learning_rate = warmup_cosine_decay(
 )
 ```
 
+## Triangular cyclic learning-rate scheduling
+
+`triangular_cyclic_lr` repeatedly raises the rate from `base_lr` to `max_lr` and lowers it back with a linear triangular waveform. Unlike `one_cycle_lr`, it can run indefinitely for streaming or repeated-epoch training:
+
+```python
+from deeplearn_utils import triangular_cyclic_lr
+
+learning_rate = triangular_cyclic_lr(step, cycle_steps=2_000, base_lr=1e-5, max_lr=1e-3)
+```
+
 ## One-cycle learning-rate scheduling
 
 `one_cycle_lr` raises the learning rate from `base_lr` to `max_lr` and then applies cosine decay to `final_lr`, which is useful for short training runs and super-convergence experiments:
