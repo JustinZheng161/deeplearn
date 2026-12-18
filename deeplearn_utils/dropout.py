@@ -102,6 +102,49 @@ def stochastic_depth_batch(
     return result
 
 
+def dropblock1d(
+    values: Sequence[Sequence[float]],
+    block_size: int,
+    drop_rate: float = 0.1,
+    *,
+    seed: int | None = None,
+    training: bool = True,
+) -> list[list[float]]:
+    """Drop contiguous feature blocks independently from each input row.
+
+    This is useful for sequence or flattened convolutional features where
+    independent dropout is too weak. Kept values use per-row inverted
+    scaling, and evaluation returns an unchanged copy.
+    """
+    rows = _matrix(values)
+    if isinstance(block_size, bool) or not isinstance(block_size, int) or block_size < 1:
+        raise ValueError("block_size must be a positive integer")
+    if block_size > len(rows[0]):
+        raise ValueError("block_size must not exceed the row width")
+    _rate(drop_rate)
+    if not isinstance(training, bool):
+        raise TypeError("training must be a boolean")
+    if not training or drop_rate == 0:
+        return [row.copy() for row in rows]
+    generator = _rng(seed)
+    start_probability = min(float(drop_rate) / block_size, 1.0)
+    width = len(rows[0])
+    result = []
+    for row in rows:
+        dropped = [False] * width
+        for start in range(width - block_size + 1):
+            if generator.random() < start_probability:
+                for index in range(start, start + block_size):
+                    dropped[index] = True
+        kept = sum(not value for value in dropped)
+        if kept == 0:
+            result.append([0.0] * width)
+        else:
+            scale = width / kept
+            result.append([value * scale if not dropped[index] else 0.0 for index, value in enumerate(row)])
+    return result
+
+
 def dropout_mask(length: int, rate: float = 0.5, *, seed: int | None = None) -> list[bool]:
     """Generate a deterministic keep mask without applying it."""
     if isinstance(length, bool) or not isinstance(length, int) or length < 1:
@@ -132,4 +175,4 @@ def _matrix(values: Sequence[Sequence[float]]) -> list[list[float]]:
     return rows
 
 
-__all__ = ["dropout", "dropout_mask", "feature_dropout", "stochastic_depth", "stochastic_depth_batch"]
+__all__ = ["dropout", "dropout_mask", "dropblock1d", "feature_dropout", "stochastic_depth", "stochastic_depth_batch"]

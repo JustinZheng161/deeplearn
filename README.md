@@ -962,6 +962,14 @@ output = stochastic_depth(residual, shortcut, drop_rate=0.2, seed=42, training=i
 batch_output = stochastic_depth_batch(residual_batch, shortcut_batch, drop_rate=0.2, seed=42, training=is_training)
 ```
 
+`dropblock1d` removes contiguous blocks from sequence or flattened features, which regularizes local patterns more strongly than independent dropout while preserving each row's expected scale:
+
+```python
+from deeplearn_utils import dropblock1d
+
+regularized = dropblock1d(sequence_features, block_size=3, drop_rate=0.1, seed=42, training=is_training)
+```
+
 ## Logit sampling
 
 `sample_logits` performs seeded temperature sampling for classification outputs. `top_k_filter` and `nucleus_filter` support constrained generation, while `top_p_sample` combines nucleus filtering with sampling:
