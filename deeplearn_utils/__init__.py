@@ -7,7 +7,7 @@ from .reproducibility import (
     make_worker_init_fn,
     seed_everything,
 )
-from .data import class_balanced_weights, stratified_kfold, stratified_split, weighted_sample_indices
+from .data import class_balanced_weights, mixup_batch, stratified_kfold, stratified_split, weighted_sample_indices
 from .schedules import cosine_restart, inverse_sqrt_decay, one_cycle_lr, polynomial_decay, triangular_cyclic_lr, warmup_cosine_decay
 from .regression import (
     huber_loss,
@@ -179,6 +179,7 @@ __all__ = [
     "categorical_cross_entropy_batch",
     "bootstrap_mean_interval",
     "class_balanced_weights",
+    "mixup_batch",
     "stratified_kfold",
     "stratified_split",
     "weighted_sample_indices",

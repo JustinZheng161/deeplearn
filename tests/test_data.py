@@ -1,6 +1,36 @@
 import pytest
 
-from deeplearn_utils import stratified_kfold, stratified_split
+from deeplearn_utils import mixup_batch, stratified_kfold, stratified_split
+
+
+def test_mixup_batch_is_reproducible_and_interpolates_rows():
+    features = [[1.0, 0.0], [0.0, 1.0], [2.0, 2.0]]
+    labels = [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]
+    first = mixup_batch(features, labels, alpha=0.5, seed=13)
+    second = mixup_batch(features, labels, alpha=0.5, seed=13)
+    assert first == second
+    mixed_features, mixed_labels, permutation, coefficient = first
+    assert sorted(permutation) == [0, 1, 2]
+    assert 0.0 < coefficient < 1.0
+    for row, partner, mixed in zip(features, permutation, mixed_features):
+        assert mixed == pytest.approx([
+            coefficient * left + (1.0 - coefficient) * right
+            for left, right in zip(row, features[partner])
+        ])
+    assert all(0.0 <= value <= 1.0 for row in mixed_labels for value in row)
+
+
+def test_mixup_batch_validates_shapes_values_and_alpha():
+    with pytest.raises(ValueError, match="same non-zero batch size"):
+        mixup_batch([[1.0]], [], seed=1)
+    with pytest.raises(ValueError, match="same width"):
+        mixup_batch([[1.0], [1.0, 2.0]], [[1.0], [0.0]])
+    with pytest.raises(ValueError, match="positive number"):
+        mixup_batch([[1.0]], [[1.0]], alpha=0)
+    with pytest.raises(ValueError, match="finite"):
+        mixup_batch([[float("nan")]], [[1.0]])
+    with pytest.raises(TypeError, match="seed"):
+        mixup_batch([[1.0]], [[1.0]], seed=True)
 
 
 def test_stratified_split_preserves_each_class_in_both_sides():

@@ -138,6 +138,60 @@ def weighted_sample_indices(
     return selected
 
 
+def mixup_batch(
+    features: Sequence[Sequence[float]],
+    labels: Sequence[Sequence[float]],
+    *,
+    alpha: float = 1.0,
+    seed: int | None = None,
+) -> tuple[list[list[float]], list[list[float]], list[int], float]:
+    """Mix a numeric batch with a reproducible random permutation.
+
+    A coefficient is sampled from ``Beta(alpha, alpha)`` and each row is
+    interpolated with its permuted partner. Labels may be one-hot or soft
+    numeric targets; integer class labels should be converted beforehand.
+    """
+    if isinstance(features, (str, bytes)) or isinstance(labels, (str, bytes)):
+        raise TypeError("features and labels must be sequences of rows")
+    feature_rows, label_rows = [list(row) for row in features], [list(row) for row in labels]
+    if not feature_rows or len(feature_rows) != len(label_rows):
+        raise ValueError("features and labels must have the same non-zero batch size")
+    feature_width, label_width = len(feature_rows[0]), len(label_rows[0])
+    if feature_width == 0 or label_width == 0:
+        raise ValueError("feature and label rows must not be empty")
+    if any(len(row) != feature_width for row in feature_rows):
+        raise ValueError("feature rows must have the same width")
+    if any(len(row) != label_width for row in label_rows):
+        raise ValueError("label rows must have the same width")
+    for name, rows in (("features", feature_rows), ("labels", label_rows)):
+        for row in rows:
+            if any(isinstance(value, bool) or not isinstance(value, (int, float)) for value in row):
+                raise TypeError(f"{name} must contain numeric rows")
+            if any(not math.isfinite(value) for value in row):
+                raise ValueError(f"{name} must contain finite values")
+    if isinstance(alpha, bool) or not isinstance(alpha, (int, float)):
+        raise TypeError("alpha must be a positive number")
+    if not math.isfinite(alpha) or alpha <= 0:
+        raise ValueError("alpha must be a positive number")
+    if seed is not None and (isinstance(seed, bool) or not isinstance(seed, int)):
+        raise TypeError("seed must be an integer or None")
+    rng = random.Random(seed)
+    coefficient = rng.betavariate(float(alpha), float(alpha))
+    permutation = list(range(len(feature_rows)))
+    rng.shuffle(permutation)
+    mixed_features = [
+        [coefficient * float(left) + (1.0 - coefficient) * float(feature_rows[right][column])
+         for column, left in enumerate(row)]
+        for row, right in zip(feature_rows, permutation)
+    ]
+    mixed_labels = [
+        [coefficient * float(left) + (1.0 - coefficient) * float(label_rows[right][column])
+         for column, left in enumerate(row)]
+        for row, right in zip(label_rows, permutation)
+    ]
+    return mixed_features, mixed_labels, permutation, coefficient
+
+
 def stratified_kfold(
     labels: Sequence[Any], folds: int, *, seed: int | None = None
 ) -> list[tuple[list[int], list[int]]]:
