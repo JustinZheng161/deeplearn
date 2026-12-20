@@ -7,6 +7,8 @@ from deeplearn_utils import (
     binary_cross_entropy_with_logits,
     binary_cross_entropy_with_logits_batch,
     categorical_entropy,
+    gumbel_softmax,
+    gumbel_softmax_batch,
     categorical_cross_entropy_with_logits,
     categorical_cross_entropy_with_logits_batch,
     label_smoothed_cross_entropy_with_logits,
@@ -20,6 +22,28 @@ from deeplearn_utils import (
     sparse_cross_entropy_with_logits,
     sparse_cross_entropy_with_logits_batch,
 )
+
+
+def test_gumbel_softmax_is_reproducible_normalized_and_supports_hard_mode():
+    first = gumbel_softmax([1.0, 0.0, -1.0], temperature=0.7, seed=5)
+    second = gumbel_softmax([1.0, 0.0, -1.0], temperature=0.7, seed=5)
+    assert first == second
+    assert sum(first) == pytest.approx(1.0)
+    hard = gumbel_softmax([1.0, 0.0, -1.0], hard=True, seed=5)
+    assert sum(hard) == pytest.approx(1.0)
+    assert all(value in {0.0, 1.0} for value in hard)
+
+
+def test_gumbel_softmax_batch_is_seeded_and_validates_configuration():
+    rows = gumbel_softmax_batch([[1.0, 0.0], [0.0, 1.0]], seed=9)
+    assert rows == gumbel_softmax_batch([[1.0, 0.0], [0.0, 1.0]], seed=9)
+    assert all(sum(row) == pytest.approx(1.0) for row in rows)
+    with pytest.raises(ValueError, match="positive number"):
+        gumbel_softmax([1.0, 0.0], temperature=0)
+    with pytest.raises(TypeError, match="hard"):
+        gumbel_softmax([1.0, 0.0], hard=1)
+    with pytest.raises(ValueError, match="must not be empty"):
+        gumbel_softmax_batch([])
 
 
 def test_sigmoid_is_stable_for_large_positive_and_negative_values():

@@ -132,6 +132,8 @@ from .validation import (
     stratified_kfold_indices,
 )
 from .probabilities import (
+    gumbel_softmax,
+    gumbel_softmax_batch,
     binary_cross_entropy,
     binary_cross_entropy_with_logits,
     binary_cross_entropy_with_logits_batch,
@@ -247,6 +249,8 @@ __all__ = [
     "binary_cross_entropy",
     "binary_cross_entropy_with_logits",
     "binary_cross_entropy_with_logits_batch",
+    "gumbel_softmax",
+    "gumbel_softmax_batch",
     "categorical_entropy",
     "categorical_cross_entropy_with_logits",
     "label_smoothed_cross_entropy_with_logits",

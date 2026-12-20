@@ -257,6 +257,15 @@ loss = sparse_focal_loss(probabilities, target_class, gamma=2.0)
 
 ## Sparse probability transforms
 
+`gumbel_softmax` samples a differentiable categorical distribution by adding Gumbel noise to logits before temperature-scaled softmax. Use `hard=True` for a one-hot sample and `seed` for reproducible experiments; `gumbel_softmax_batch` applies the same behavior row-wise:
+
+```python
+from deeplearn_utils import gumbel_softmax
+
+sample = gumbel_softmax(logits, temperature=0.7, hard=True, seed=42)
+```
+
+
 `sparsemax` projects logits onto the probability simplex and assigns exact zero probability to low-scoring classes, which is useful for sparse attention and interpretable outputs:
 
 ```python

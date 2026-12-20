@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import random
 from collections.abc import Sequence
 
 
@@ -53,6 +54,64 @@ def sparsemax(logits: Sequence[float]) -> list[float]:
         raise ValueError("logits do not define a sparsemax support")
     threshold = (sum(ordered[:support]) - 1.0) / support
     return [max(value - threshold, 0.0) for value in values]
+
+
+def gumbel_softmax(
+    logits: Sequence[float],
+    *,
+    temperature: float = 1.0,
+    hard: bool = False,
+    seed: int | None = None,
+) -> list[float]:
+    """Sample a differentiable Gumbel-Softmax-style distribution.
+
+    Gumbel noise makes categorical choices sampleable while temperature
+    controls softness. ``hard=True`` returns a one-hot sample, and a local
+    seeded RNG makes experiments reproducible without changing global state.
+    """
+    values = _values(logits, "logits")
+    if isinstance(temperature, bool) or not isinstance(temperature, (int, float)):
+        raise TypeError("temperature must be a positive number")
+    if not math.isfinite(temperature) or temperature <= 0:
+        raise ValueError("temperature must be a positive number")
+    if not isinstance(hard, bool):
+        raise TypeError("hard must be a boolean")
+    if seed is not None and (isinstance(seed, bool) or not isinstance(seed, int)):
+        raise TypeError("seed must be an integer or None")
+    rng = random.Random(seed)
+    noisy = []
+    for value in values:
+        uniform = max(min(rng.random(), 1.0 - 1e-15), 1e-15)
+        noisy.append((value - math.log(-math.log(uniform))) / float(temperature))
+    probabilities = softmax(noisy)
+    if not hard:
+        return probabilities
+    winner = max(range(len(probabilities)), key=probabilities.__getitem__)
+    return [1.0 if index == winner else 0.0 for index in range(len(probabilities))]
+
+
+def gumbel_softmax_batch(
+    logits: Sequence[Sequence[float]],
+    *,
+    temperature: float = 1.0,
+    hard: bool = False,
+    seed: int | None = None,
+) -> list[list[float]]:
+    """Apply :func:`gumbel_softmax` independently to each logits row."""
+    if isinstance(logits, (str, bytes)):
+        raise TypeError("logits must be a sequence of rows")
+    rows = list(logits)
+    if not rows:
+        raise ValueError("logits must not be empty")
+    if seed is None:
+        seeds = [None] * len(rows)
+    else:
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise TypeError("seed must be an integer or None")
+        rng = random.Random(seed)
+        seeds = [rng.randrange(2**63) for _ in rows]
+    return [gumbel_softmax(row, temperature=temperature, hard=hard, seed=row_seed)
+            for row, row_seed in zip(rows, seeds)]
 
 
 def softmax(logits: Sequence[float]) -> list[float]:
@@ -375,6 +434,8 @@ def categorical_cross_entropy_batch(
 
 
 __all__ = [
+    "gumbel_softmax",
+    "gumbel_softmax_batch",
     "binary_cross_entropy",
     "binary_cross_entropy_with_logits",
     "binary_cross_entropy_with_logits_batch",
