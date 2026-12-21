@@ -3,6 +3,7 @@ import pytest
 from deeplearn_utils import (
     add_gaussian_noise,
     compose_augmentations,
+    cutmix_features,
     mixup,
     random_feature_dropout,
 )
@@ -55,6 +56,17 @@ def test_mixup_is_reproducible_and_supports_self_pairs():
     assert first == mixup(FEATURES, ["a", "b", "c"], alpha=1.0, seed=2)
 
 
+def test_cutmix_preserves_shape_targets_and_is_reproducible():
+    features = [[float(index + column) for column in range(6)] for index in range(3)]
+    first, targets = cutmix_features(features, ["a", "b", "c"], alpha=1.0, seed=4)
+    assert first == cutmix_features(features, ["a", "b", "c"], alpha=1.0, seed=4)[0]
+    assert len(first) == len(features)
+    assert all(len(row) == 6 for row in first)
+    assert all(left in {"a", "b", "c"} and right in {"a", "b", "c"} and 0 <= weight <= 1
+               for left, right, weight in targets)
+    assert all(value in {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0} for row in first for value in row)
+
+
 def test_composed_augmentations_are_deterministic():
     first = compose_augmentations(FEATURES, noise_stddev=0.1, dropout_probability=0.2, seed=4)
     assert first == compose_augmentations(FEATURES, noise_stddev=0.1, dropout_probability=0.2, seed=4)
@@ -85,6 +97,15 @@ def test_mixup_validates_targets_and_alpha():
         mixup(FEATURES, [1, 2, 3], alpha=0)
     with pytest.raises(TypeError):
         mixup(FEATURES, [1, 2, 3], alpha=True)
+
+
+def test_cutmix_validates_targets_and_alpha():
+    with pytest.raises(ValueError, match="same length"):
+        cutmix_features(FEATURES, [1])
+    with pytest.raises(ValueError):
+        cutmix_features(FEATURES, [1, 2, 3], alpha=0)
+    with pytest.raises(TypeError):
+        cutmix_features(FEATURES, [1, 2, 3], alpha=True)
 
 
 def test_augmentations_reject_nonfinite_values():

@@ -104,6 +104,50 @@ def mixup(
     return mixed, mixed_targets
 
 
+def cutmix_features(
+    features: Sequence[Sequence[float]],
+    targets: Sequence[Any],
+    *,
+    alpha: float = 1.0,
+    seed: int | None = None,
+) -> tuple[list[list[float]], list[tuple[Any, Any, float]]]:
+    """Replace a contiguous feature span with a shuffled partner's span.
+
+    This CutMix-style operation adapts patch replacement to rectangular
+    numeric rows. Returned target tuples contain the original target, partner
+    target, and the fraction of features retained from the original row.
+    """
+    rows = _rows(features)
+    if isinstance(targets, (str, bytes)):
+        raise TypeError("targets must be a sequence")
+    labels = list(targets)
+    if len(rows) != len(labels):
+        raise ValueError("features and targets must have the same length")
+    if isinstance(alpha, bool) or not isinstance(alpha, (int, float)):
+        raise TypeError("alpha must be a number")
+    if not math.isfinite(alpha) or alpha <= 0:
+        raise ValueError("alpha must be positive and finite")
+    if seed is not None and (isinstance(seed, bool) or not isinstance(seed, int)):
+        raise TypeError("seed must be an integer or None")
+    rng = random.Random(seed)
+    partners = list(range(len(rows)))
+    rng.shuffle(partners)
+    width = len(rows[0])
+    mixed: list[list[float]] = []
+    mixed_targets: list[tuple[Any, Any, float]] = []
+    for index, partner in enumerate(partners):
+        sampled = rng.betavariate(float(alpha), float(alpha))
+        replaced = min(width, max(0, round(width * (1.0 - sampled))))
+        start = rng.randint(0, width - replaced) if replaced else 0
+        end = start + replaced
+        mixed.append([
+            rows[partner][column] if start <= column < end else rows[index][column]
+            for column in range(width)
+        ])
+        mixed_targets.append((labels[index], labels[partner], (width - replaced) / width))
+    return mixed, mixed_targets
+
+
 def inverted_feature_dropout(
     features: Sequence[Sequence[float]],
     *,
@@ -156,6 +200,7 @@ def compose_augmentations(
 __all__ = [
     "add_gaussian_noise",
     "compose_augmentations",
+    "cutmix_features",
     "inverted_feature_dropout",
     "mixup",
     "random_feature_dropout",

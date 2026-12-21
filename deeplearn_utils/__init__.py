@@ -116,6 +116,7 @@ from .sparse_losses import sparse_brier_score, sparse_cross_entropy, sparse_entr
 from .augmentation import (
     add_gaussian_noise,
     compose_augmentations,
+    cutmix_features,
     mixup,
     random_feature_dropout,
     inverted_feature_dropout,
@@ -240,6 +241,7 @@ __all__ = [
     "StandardScaler",
     "add_gaussian_noise",
     "compose_augmentations",
+    "cutmix_features",
     "mixup",
     "random_feature_dropout",
     "inverted_feature_dropout",
