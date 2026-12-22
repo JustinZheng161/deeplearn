@@ -1,6 +1,28 @@
 import pytest
 
-from deeplearn_utils import attention_pool, causal_attention_mask, multi_head_attention, scaled_dot_product_attention
+from deeplearn_utils import alibi_bias, alibi_slopes, attention_pool, causal_attention_mask, multi_head_attention, scaled_dot_product_attention
+
+
+def test_alibi_slopes_and_biases_are_ordered_and_causal():
+    slopes = alibi_slopes(2)
+    assert len(slopes) == 2
+    assert slopes[0] > slopes[1] > 0
+    biases = alibi_bias(2, 3, slopes=[1.0, 0.5])
+    assert len(biases) == 2 and len(biases[0]) == 3 and len(biases[0][0]) == 3
+    assert biases[0][2][2] == pytest.approx(0.0)
+    assert biases[0][2][0] == pytest.approx(-2.0)
+    assert biases[1][1][0] == pytest.approx(-0.5)
+
+
+def test_alibi_bias_supports_cross_attention_and_validates_configuration():
+    result = alibi_bias(1, 2, 4, slopes=[0.25])
+    assert result == [[[-0.5, -0.25, 0.0, 0.0], [-0.75, -0.5, -0.25, 0.0]]]
+    with pytest.raises(ValueError, match="match heads"):
+        alibi_bias(2, 2, slopes=[1.0])
+    with pytest.raises(ValueError, match="positive"):
+        alibi_bias(0, 2)
+    with pytest.raises(ValueError, match="positive and finite"):
+        alibi_bias(1, 2, slopes=[0.0])
 
 
 def test_attention_returns_normalized_weights_and_weighted_values():

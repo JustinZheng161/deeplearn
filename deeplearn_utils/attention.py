@@ -133,6 +133,55 @@ query_length: int, key_length: int | None = None) -> list[list[bool]]:
     return [[column <= row + offset for column in range(key_length)] for row in range(query_length)]
 
 
+def alibi_slopes(heads: int) -> list[float]:
+    """Return deterministic ALiBi slopes for ``heads`` attention heads."""
+    if isinstance(heads, bool) or not isinstance(heads, int) or heads < 1:
+        raise ValueError("heads must be a positive integer")
+    exponent = 2.0 ** (-8.0 / heads)
+    return [exponent ** (index + 1) for index in range(heads)]
+
+
+def alibi_bias(
+    heads: int,
+    query_length: int,
+    key_length: int | None = None,
+    *,
+    slopes: Sequence[float] | None = None,
+) -> list[list[list[float]]]:
+    """Return ALiBi-style linear relative-position biases per attention head.
+
+    Keys farther behind a query receive a larger negative bias. The returned
+    tensor is shaped ``[heads][query_length][key_length]`` and can be added to
+    attention logits before softmax.
+    """
+    if isinstance(heads, bool) or not isinstance(heads, int) or heads < 1:
+        raise ValueError("heads must be a positive integer")
+    for name, value in (("query_length", query_length), ("key_length", key_length)):
+        if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < 1):
+            raise ValueError(f"{name} must be a positive integer")
+    if key_length is None:
+        key_length = query_length
+    if slopes is None:
+        head_slopes = alibi_slopes(heads)
+    else:
+        if isinstance(slopes, (str, bytes)):
+            raise TypeError("slopes must be a numeric sequence")
+        head_slopes = list(slopes)
+        if len(head_slopes) != heads:
+            raise ValueError("slopes must match heads")
+        if any(isinstance(value, bool) or not isinstance(value, (int, float)) for value in head_slopes):
+            raise TypeError("slopes must contain numbers")
+        if any(not math.isfinite(value) or value <= 0 for value in head_slopes):
+            raise ValueError("slopes must be positive and finite")
+        head_slopes = [float(value) for value in head_slopes]
+    offset = key_length - query_length
+    return [
+        [[-slope * max(0, query + offset - key) for key in range(key_length)]
+         for query in range(query_length)]
+        for slope in head_slopes
+    ]
+
+
 def attention_pool(
     queries: Sequence[Sequence[float]], keys: Sequence[Sequence[float]], values: Sequence[Sequence[float]]
 ) -> list[float]:
@@ -141,4 +190,4 @@ def attention_pool(
     return output[0]
 
 
-__all__ = ["attention_pool", "causal_attention_mask", "multi_head_attention", "scaled_dot_product_attention"]
+__all__ = ["alibi_bias", "alibi_slopes", "attention_pool", "causal_attention_mask", "multi_head_attention", "scaled_dot_product_attention"]
