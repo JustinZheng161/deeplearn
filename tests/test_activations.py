@@ -14,6 +14,8 @@ from deeplearn_utils import (
     silu_derivative,
     softplus,
     softplus_inverse,
+    swiglu,
+    swiglu_split,
     vector_sigmoid,
 )
 
@@ -39,6 +41,20 @@ def test_silu_and_derivative_are_consistent():
         step = 1e-5
         numerical = (silu([value + step])[0] - silu([value - step])[0]) / (2 * step)
         assert derivative == pytest.approx(numerical, abs=1e-5)
+
+
+def test_swiglu_matches_silu_gating_and_split_form():
+    gate = [-1.0, 0.0, 1.0]
+    values = [2.0, 3.0, 4.0]
+    assert swiglu(gate, values) == pytest.approx([left * right for left, right in zip(silu(gate), values)])
+    assert swiglu_split(gate + values) == pytest.approx(swiglu(gate, values))
+
+
+def test_swiglu_validates_matching_and_even_dimensions():
+    with pytest.raises(ValueError, match="same length"):
+        swiglu([1.0], [1.0, 2.0])
+    with pytest.raises(ValueError, match="even"):
+        swiglu_split([1.0, 2.0, 3.0])
 
 
 def test_gelu_exact_and_approximate_are_close():

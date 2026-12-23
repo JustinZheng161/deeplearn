@@ -68,6 +68,25 @@ def silu_derivative(values: Sequence[float]) -> list[float]:
     return [probability * (1.0 + value * (1.0 - probability)) for value, probability in zip(raw, probabilities)]
 
 
+def swiglu(gate: Sequence[float], values: Sequence[float]) -> list[float]:
+    """Return the elementwise SwiGLU transform ``SiLU(gate) * values``."""
+    gate_values = _values(gate)
+    value_values = _values(values)
+    if len(gate_values) != len(value_values):
+        raise ValueError("gate and values must have the same length")
+    gated = silu(gate_values)
+    return [left * right for left, right in zip(gated, value_values)]
+
+
+def swiglu_split(values: Sequence[float]) -> list[float]:
+    """Apply SwiGLU after splitting one concatenated vector into two halves."""
+    raw = _values(values)
+    if len(raw) < 2 or len(raw) % 2:
+        raise ValueError("values must contain an even number of entries")
+    midpoint = len(raw) // 2
+    return swiglu(raw[:midpoint], raw[midpoint:])
+
+
 def gelu(values: Sequence[float], *, approximate: bool = True) -> list[float]:
     """Return Gaussian Error Linear Units using exact or tanh approximation."""
     if not isinstance(approximate, bool):
@@ -146,4 +165,4 @@ def _validate_slope(value: float) -> None:
         raise ValueError("negative_slope must be finite and non-negative")
 
 
-__all__ = ["gelu", "leaky_relu", "leaky_relu_derivative", "mish", "mish_derivative", "relu", "relu_derivative", "sigmoid", "silu", "silu_derivative", "softplus", "softplus_inverse"]
+__all__ = ["gelu", "leaky_relu", "leaky_relu_derivative", "mish", "mish_derivative", "relu", "relu_derivative", "sigmoid", "silu", "silu_derivative", "softplus", "softplus_inverse", "swiglu", "swiglu_split"]

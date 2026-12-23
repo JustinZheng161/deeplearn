@@ -956,6 +956,14 @@ hidden = gelu(pre_activation)
 gated = silu(pre_activation)
 ```
 
+`swiglu` multiplies a value branch by the SiLU-transformed gate branch. `swiglu_split` accepts one concatenated vector and splits it into equal gate and value halves, matching common Transformer feed-forward projections:
+
+```python
+from deeplearn_utils import swiglu_split
+
+hidden = swiglu_split(concatenated_projection)
+```
+
 ## Pooling and masked reductions
 
 `mean_pool`, `sum_pool`, `max_pool`, `min_pool`, and stable `logsumexp_pool` reduce sequence features while honoring boolean padding masks. `masked_softmax` is useful for attention weights when some positions must be ignored:
