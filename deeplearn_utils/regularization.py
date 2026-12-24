@@ -88,6 +88,55 @@ def clip_vector_norm(values: Sequence[float], *, max_norm: float) -> list[float]
     return [value * scale for value in vector]
 
 
+def spectral_normalize_matrix(
+    weights: Sequence[Sequence[float]],
+    *,
+    target_norm: float = 1.0,
+    n_power_iterations: int = 10,
+) -> list[list[float]]:
+    """Scale a matrix by a power-iteration estimate of its spectral norm.
+
+    Spectral normalization constrains the largest singular value of a weight
+    matrix, a useful stability control for discriminators and Lipschitz-aware
+    networks. Zero matrices are returned unchanged.
+    """
+    if isinstance(weights, (str, bytes)):
+        raise TypeError("weights must be a sequence of rows")
+    rows = [list(row) for row in weights]
+    if not rows or not rows[0] or any(len(row) != len(rows[0]) for row in rows):
+        raise ValueError("weights must be a non-empty rectangular matrix")
+    if any(isinstance(value, bool) or not isinstance(value, (int, float)) for row in rows for value in row):
+        raise TypeError("weights must contain numbers")
+    if any(not math.isfinite(value) for row in rows for value in row):
+        raise ValueError("weights must contain finite values")
+    _validate_positive(target_norm, "target_norm")
+    if isinstance(n_power_iterations, bool) or not isinstance(n_power_iterations, int):
+        raise TypeError("n_power_iterations must be an integer")
+    if n_power_iterations < 1:
+        raise ValueError("n_power_iterations must be positive")
+    matrix = [[float(value) for value in row] for row in rows]
+    column_count = len(matrix[0])
+    vector = [1.0 / math.sqrt(column_count)] * column_count
+    sigma = 0.0
+    for _ in range(n_power_iterations):
+        left = [sum(row[index] * vector[index] for index in range(column_count)) for row in matrix]
+        left_norm = math.sqrt(sum(value * value for value in left))
+        if left_norm == 0:
+            return matrix
+        left = [value / left_norm for value in left]
+        right = [sum(matrix[row][index] * left[row] for row in range(len(matrix))) for index in range(column_count)]
+        right_norm = math.sqrt(sum(value * value for value in right))
+        if right_norm == 0:
+            return matrix
+        vector = [value / right_norm for value in right]
+        sigma = sum(left[row] * matrix[row][index] * vector[index]
+                    for row in range(len(matrix)) for index in range(column_count))
+    if sigma <= 0:
+        return matrix
+    scale = float(target_norm) / sigma
+    return [[value * scale for value in row] for row in matrix]
+
+
 def _vector(values: Sequence[float], name: str) -> list[float]:
     if isinstance(values, (str, bytes)):
         raise TypeError(f"{name} must be a numeric sequence")
@@ -116,4 +165,4 @@ def _validate_positive(value: float, name: str) -> None:
         raise ValueError(f"{name} must be positive and finite")
 
 
-__all__ = ["clip_vector_norm", "elastic_net_penalty", "group_lasso_penalty", "l1_penalty", "l2_penalty", "weight_decay_update"]
+__all__ = ["clip_vector_norm", "elastic_net_penalty", "group_lasso_penalty", "l1_penalty", "l2_penalty", "spectral_normalize_matrix", "weight_decay_update"]

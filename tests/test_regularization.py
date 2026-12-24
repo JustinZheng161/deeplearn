@@ -5,8 +5,27 @@ from deeplearn_utils import (
     elastic_net_penalty,
     l1_penalty,
     l2_penalty,
+    spectral_normalize_matrix,
     weight_decay_update,
 )
+
+
+def test_spectral_normalization_scales_rank_one_matrix_to_target_norm():
+    weights = [[3.0, 0.0], [0.0, 0.0]]
+    normalized = spectral_normalize_matrix(weights, target_norm=2.0, n_power_iterations=5)
+    assert normalized[0] == pytest.approx([2.0, 0.0])
+    assert normalized[1] == pytest.approx([0.0, 0.0])
+    assert weights == [[3.0, 0.0], [0.0, 0.0]]
+
+
+def test_spectral_normalization_handles_zero_matrix_and_validates_configuration():
+    assert spectral_normalize_matrix([[0.0, 0.0], [0.0, 0.0]]) == [[0.0, 0.0], [0.0, 0.0]]
+    with pytest.raises(ValueError, match="rectangular"):
+        spectral_normalize_matrix([[1.0], [1.0, 2.0]])
+    with pytest.raises(ValueError, match="positive"):
+        spectral_normalize_matrix([[1.0]], target_norm=0)
+    with pytest.raises(ValueError, match="positive"):
+        spectral_normalize_matrix([[1.0]], n_power_iterations=0)
 
 
 def test_l1_and_l2_penalties_support_nested_parameters():
