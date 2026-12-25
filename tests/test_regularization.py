@@ -5,6 +5,7 @@ from deeplearn_utils import (
     elastic_net_penalty,
     l1_penalty,
     l2_penalty,
+    orthogonal_penalty,
     spectral_normalize_matrix,
     weight_decay_update,
 )
@@ -26,6 +27,19 @@ def test_spectral_normalization_handles_zero_matrix_and_validates_configuration(
         spectral_normalize_matrix([[1.0]], target_norm=0)
     with pytest.raises(ValueError, match="positive"):
         spectral_normalize_matrix([[1.0]], n_power_iterations=0)
+
+
+def test_orthogonal_penalty_rewards_uncorrelated_unit_rows():
+    assert orthogonal_penalty([[1.0, 0.0], [0.0, 1.0]]) == pytest.approx(0.0)
+    assert orthogonal_penalty([[1.0, 0.0], [1.0, 0.0]]) == pytest.approx(2.0)
+    assert orthogonal_penalty([[0.0, 0.0], [0.0, 0.0]], coefficient=0.5) == pytest.approx(1.0)
+
+
+def test_orthogonal_penalty_validates_matrix_and_coefficient():
+    with pytest.raises(ValueError, match="rectangular"):
+        orthogonal_penalty([[1.0], [1.0, 2.0]])
+    with pytest.raises(ValueError, match="coefficient"):
+        orthogonal_penalty([[1.0]], coefficient=-1)
 
 
 def test_l1_and_l2_penalties_support_nested_parameters():

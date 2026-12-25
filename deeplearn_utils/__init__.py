@@ -98,7 +98,7 @@ from .uncertainty import (
 )
 from .metric_learning import batch_hard_triplet_loss, contrastive_loss, cosine_embedding_loss, pairwise_distance_matrix, triplet_margin_loss
 from .sequences import causal_mask, pad_sequences, sliding_windows, temporal_split
-from .regularization import clip_vector_norm, elastic_net_penalty, l1_penalty, l2_penalty, spectral_normalize_matrix, weight_decay_update
+from .regularization import clip_vector_norm, elastic_net_penalty, l1_penalty, l2_penalty, orthogonal_penalty, spectral_normalize_matrix, weight_decay_update
 from .optimizers import AdaGrad, Adam, Lion, NAdam, RAdam, SAM, SGD
 from .lookahead import Lookahead
 from .normalization import RunningBatchNorm, batch_norm, layer_norm, rms_norm, weight_standardize
@@ -325,6 +325,7 @@ __all__ = [
     "elastic_net_penalty",
     "l1_penalty",
     "l2_penalty",
+    "orthogonal_penalty",
     "weight_decay_update",
     "spectral_normalize_matrix",
     "AdaGrad",

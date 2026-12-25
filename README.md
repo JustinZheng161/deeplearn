@@ -889,6 +889,14 @@ regularization = l2_penalty(layer_weights, coefficient=1e-4)
 updated = weight_decay_update(parameters, gradients, learning_rate=1e-3, decay=1e-2)
 ```
 
+`orthogonal_penalty` minimizes the squared Frobenius distance between `W Wᵀ` and the identity matrix, discouraging correlated output filters or attention heads:
+
+```python
+from deeplearn_utils import orthogonal_penalty
+
+penalty = orthogonal_penalty(output_weights, coefficient=1e-3)
+```
+
 ## Optimizer updates
 
 The dependency-free `SGD` and `Adam` classes expose stateful `step` methods for educational loops, custom parameter containers, and optimizer debugging. They support momentum, Nesterov updates, bias correction, and decoupled weight decay:

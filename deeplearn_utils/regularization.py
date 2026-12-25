@@ -137,6 +137,35 @@ def spectral_normalize_matrix(
     return [[value * scale for value in row] for row in matrix]
 
 
+def orthogonal_penalty(
+    weights: Sequence[Sequence[float]], *, coefficient: float = 1.0
+) -> float:
+    """Penalize deviation of row Gram products from the identity matrix.
+
+    The penalty ``||W W^T - I||_F^2`` discourages correlated output filters
+    while remaining framework-independent. It is useful for linear layers,
+    convolution filters flattened by output channel, and attention heads.
+    """
+    if isinstance(weights, (str, bytes)):
+        raise TypeError("weights must be a sequence of rows")
+    rows = [list(row) for row in weights]
+    if not rows or not rows[0] or any(len(row) != len(rows[0]) for row in rows):
+        raise ValueError("weights must be a non-empty rectangular matrix")
+    if any(isinstance(value, bool) or not isinstance(value, (int, float)) for row in rows for value in row):
+        raise TypeError("weights must contain numbers")
+    if any(not math.isfinite(value) for row in rows for value in row):
+        raise ValueError("weights must contain finite values")
+    _validate_coefficient(coefficient)
+    matrix = [[float(value) for value in row] for row in rows]
+    penalty = 0.0
+    for left in range(len(matrix)):
+        for right in range(len(matrix)):
+            gram = sum(matrix[left][column] * matrix[right][column] for column in range(len(matrix[0])))
+            difference = gram - (1.0 if left == right else 0.0)
+            penalty += difference * difference
+    return float(coefficient) * penalty
+
+
 def _vector(values: Sequence[float], name: str) -> list[float]:
     if isinstance(values, (str, bytes)):
         raise TypeError(f"{name} must be a numeric sequence")
@@ -165,4 +194,4 @@ def _validate_positive(value: float, name: str) -> None:
         raise ValueError(f"{name} must be positive and finite")
 
 
-__all__ = ["clip_vector_norm", "elastic_net_penalty", "group_lasso_penalty", "l1_penalty", "l2_penalty", "spectral_normalize_matrix", "weight_decay_update"]
+__all__ = ["clip_vector_norm", "elastic_net_penalty", "group_lasso_penalty", "l1_penalty", "l2_penalty", "orthogonal_penalty", "spectral_normalize_matrix", "weight_decay_update"]
