@@ -1,6 +1,7 @@
 import pytest
 
 from deeplearn_utils import (
+    barlow_twins_loss,
     batch_hard_triplet_loss,
     contrastive_loss,
     cosine_embedding_loss,
@@ -8,6 +9,25 @@ from deeplearn_utils import (
     pairwise_distance_matrix,
     triplet_margin_loss,
 )
+
+
+def test_barlow_twins_loss_rewards_aligned_nonredundant_views():
+    first = [[1, 0], [0, 1], [-1, 0], [0, -1]]
+    aligned = [[1, 0], [0, 1], [-1, 0], [0, -1]]
+    redundant = [[1, 1], [0, 0], [-1, -1], [0, 0]]
+    assert barlow_twins_loss(first, aligned) < 1e-9
+    assert barlow_twins_loss(first, redundant) > barlow_twins_loss(first, aligned)
+
+
+def test_barlow_twins_validates_batch_dimensions_and_hyperparameters():
+    with pytest.raises(ValueError, match="at least two"):
+        barlow_twins_loss([[1, 0]], [[1, 0]])
+    with pytest.raises(ValueError, match="same embedding dimension"):
+        barlow_twins_loss([[1, 0], [0, 1]], [[1], [0]])
+    with pytest.raises(ValueError, match="non-negative"):
+        barlow_twins_loss([[1, 0], [0, 1]], [[1, 0], [0, 1]], redundancy_weight=-1)
+    with pytest.raises(ValueError, match="positive"):
+        barlow_twins_loss([[1, 0], [0, 1]], [[1, 0], [0, 1]], epsilon=0)
 
 
 def test_pairwise_distance_matrix_is_symmetric():

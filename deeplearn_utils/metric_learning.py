@@ -217,6 +217,46 @@ def info_nce_loss(
     return loss
 
 
+def barlow_twins_loss(
+    first_view: Sequence[Sequence[float]],
+    second_view: Sequence[Sequence[float]],
+    *,
+    redundancy_weight: float = 0.005,
+    epsilon: float = 1e-12,
+) -> float:
+    """Return the Barlow Twins invariance and redundancy-reduction loss.
+
+    Each view is standardized feature-wise across the batch, then their cross
+    correlation matrix is formed. Diagonal entries target one while
+    off-diagonal entries are penalized by ``redundancy_weight``.
+    """
+    first = _vectors(first_view)
+    second = _vectors(second_view)
+    if len(first) != len(second) or len(first) < 2:
+        raise ValueError("views must have the same batch size of at least two")
+    width = len(first[0])
+    if len(second[0]) != width:
+        raise ValueError("views must have the same embedding dimension")
+    if isinstance(redundancy_weight, bool) or not isinstance(redundancy_weight, (int, float)):
+        raise TypeError("redundancy_weight must be a non-negative number")
+    if not math.isfinite(redundancy_weight) or redundancy_weight < 0:
+        raise ValueError("redundancy_weight must be a non-negative number")
+    if isinstance(epsilon, bool) or not isinstance(epsilon, (int, float)):
+        raise TypeError("epsilon must be a positive number")
+    if not math.isfinite(epsilon) or epsilon <= 0:
+        raise ValueError("epsilon must be a positive number")
+    means_first = [sum(row[index] for row in first) / len(first) for index in range(width)]
+    means_second = [sum(row[index] for row in second) / len(second) for index in range(width)]
+    scales_first = [math.sqrt(sum((row[index] - means_first[index]) ** 2 for row in first) / len(first) + epsilon) for index in range(width)]
+    scales_second = [math.sqrt(sum((row[index] - means_second[index]) ** 2 for row in second) / len(second) + epsilon) for index in range(width)]
+    normalized_first = [[(row[index] - means_first[index]) / scales_first[index] for index in range(width)] for row in first]
+    normalized_second = [[(row[index] - means_second[index]) / scales_second[index] for index in range(width)] for row in second]
+    correlation = [[sum(left[index] * right[jndex] for left, right in zip(normalized_first, normalized_second)) / len(first) for jndex in range(width)] for index in range(width)]
+    diagonal = sum((correlation[index][index] - 1.0) ** 2 for index in range(width))
+    off_diagonal = sum(correlation[index][jndex] ** 2 for index in range(width) for jndex in range(width) if index != jndex)
+    return diagonal + float(redundancy_weight) * off_diagonal
+
+
 def pairwise_distance_matrix(
     embeddings: Sequence[Sequence[float]], *, squared: bool = False
 ) -> list[list[float]]:
@@ -248,6 +288,7 @@ def batch_hard_triplet_loss(
 
 
 __all__ = [
+    "barlow_twins_loss",
     "batch_hard_triplet_loss",
     "contrastive_loss",
     "cosine_embedding_loss",

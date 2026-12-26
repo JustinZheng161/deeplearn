@@ -96,7 +96,7 @@ from .uncertainty import (
     summarize_ensemble,
     variation_ratio,
 )
-from .metric_learning import batch_hard_triplet_loss, contrastive_loss, cosine_embedding_loss, pairwise_distance_matrix, triplet_margin_loss
+from .metric_learning import barlow_twins_loss, batch_hard_triplet_loss, contrastive_loss, cosine_embedding_loss, pairwise_distance_matrix, triplet_margin_loss
 from .sequences import causal_mask, pad_sequences, sliding_windows, temporal_split
 from .regularization import clip_vector_norm, elastic_net_penalty, l1_penalty, l2_penalty, orthogonal_penalty, spectral_normalize_matrix, weight_decay_update
 from .optimizers import AdaGrad, Adam, Lion, NAdam, RAdam, SAM, SGD
@@ -311,6 +311,7 @@ __all__ = [
     "predictive_entropy",
     "summarize_ensemble",
     "variation_ratio",
+    "barlow_twins_loss",
     "batch_hard_triplet_loss",
     "contrastive_loss",
     "cosine_embedding_loss",

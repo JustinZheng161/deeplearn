@@ -542,6 +542,16 @@ from deeplearn_utils import bootstrap_mean_interval
 mean, lower, upper = bootstrap_mean_interval(validation_scores, seed=42)
 ```
 
+## Barlow Twins redundancy reduction
+
+`barlow_twins_loss` compares two augmented views of a batch. It drives the cross-correlation matrix toward the identity, preserving aligned features while penalizing redundant dimensions through `redundancy_weight`:
+
+```python
+from deeplearn_utils import barlow_twins_loss
+
+loss = barlow_twins_loss(view_one_embeddings, view_two_embeddings, redundancy_weight=0.005)
+```
+
 ## Supervised contrastive learning
 
 `supervised_contrastive_loss` uses same-label embeddings as positive pairs and all other examples as negatives, making it suitable for representation learning with multiple labeled views per class:
