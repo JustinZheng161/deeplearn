@@ -3,6 +3,7 @@ import pytest
 from deeplearn_utils import (
     clip_vector_norm,
     elastic_net_penalty,
+    gradient_penalty,
     l1_penalty,
     l2_penalty,
     orthogonal_penalty,
@@ -40,6 +41,24 @@ def test_orthogonal_penalty_validates_matrix_and_coefficient():
         orthogonal_penalty([[1.0], [1.0, 2.0]])
     with pytest.raises(ValueError, match="coefficient"):
         orthogonal_penalty([[1.0]], coefficient=-1)
+
+
+def test_gradient_penalty_targets_unit_norm_and_scales_coefficient():
+    gradients = [[3.0, 4.0], [0.0, 0.0]]
+    assert gradient_penalty(gradients, target_norm=1.0) == pytest.approx(8.5)
+    assert gradient_penalty([[3.0, 4.0]], target_norm=5.0) == pytest.approx(0.0)
+    assert gradient_penalty([[3.0, 4.0]], target_norm=1.0, coefficient=2.0) == pytest.approx(32.0)
+
+
+def test_gradient_penalty_validates_matrix_and_hyperparameters():
+    with pytest.raises(ValueError, match="rectangular"):
+        gradient_penalty([[1.0], [1.0, 2.0]])
+    with pytest.raises(ValueError, match="positive"):
+        gradient_penalty([[1.0]], target_norm=0)
+    with pytest.raises(ValueError, match="coefficient"):
+        gradient_penalty([[1.0]], coefficient=-1)
+    with pytest.raises(ValueError, match="finite"):
+        gradient_penalty([[float("inf")]])
 
 
 def test_l1_and_l2_penalties_support_nested_parameters():

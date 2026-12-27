@@ -166,6 +166,35 @@ def orthogonal_penalty(
     return float(coefficient) * penalty
 
 
+def gradient_penalty(
+    gradients: Sequence[Sequence[float]],
+    *,
+    target_norm: float = 1.0,
+    coefficient: float = 1.0,
+) -> float:
+    """Return mean squared deviation of gradient norms from ``target_norm``.
+
+    This framework-agnostic form accepts one gradient vector per sampled input
+    and is useful for WGAN-GP, R1-style penalties, and Lipschitz diagnostics.
+    """
+    if isinstance(gradients, (str, bytes)):
+        raise TypeError("gradients must be a sequence of vectors")
+    rows = [list(row) for row in gradients]
+    if not rows or not rows[0] or any(len(row) != len(rows[0]) for row in rows):
+        raise ValueError("gradients must be a non-empty rectangular matrix")
+    if any(isinstance(value, bool) or not isinstance(value, (int, float)) for row in rows for value in row):
+        raise TypeError("gradients must contain numbers")
+    if any(not math.isfinite(value) for row in rows for value in row):
+        raise ValueError("gradients must contain finite values")
+    _validate_positive(target_norm, "target_norm")
+    _validate_coefficient(coefficient)
+    target = float(target_norm)
+    return float(coefficient) * sum(
+        (math.sqrt(sum(float(value) ** 2 for value in row)) - target) ** 2
+        for row in rows
+    ) / len(rows)
+
+
 def _vector(values: Sequence[float], name: str) -> list[float]:
     if isinstance(values, (str, bytes)):
         raise TypeError(f"{name} must be a numeric sequence")
@@ -194,4 +223,4 @@ def _validate_positive(value: float, name: str) -> None:
         raise ValueError(f"{name} must be positive and finite")
 
 
-__all__ = ["clip_vector_norm", "elastic_net_penalty", "group_lasso_penalty", "l1_penalty", "l2_penalty", "orthogonal_penalty", "spectral_normalize_matrix", "weight_decay_update"]
+__all__ = ["clip_vector_norm", "elastic_net_penalty", "gradient_penalty", "group_lasso_penalty", "l1_penalty", "l2_penalty", "orthogonal_penalty", "spectral_normalize_matrix", "weight_decay_update"]

@@ -899,6 +899,14 @@ regularization = l2_penalty(layer_weights, coefficient=1e-4)
 updated = weight_decay_update(parameters, gradients, learning_rate=1e-3, decay=1e-2)
 ```
 
+`gradient_penalty` averages the squared deviation between each supplied gradient vector's L2 norm and a target norm. It is useful for WGAN-GP, R1-style regularization, and Lipschitz diagnostics:
+
+```python
+from deeplearn_utils import gradient_penalty
+
+penalty = gradient_penalty(interpolated_input_gradients, target_norm=1.0, coefficient=10.0)
+```
+
 `orthogonal_penalty` minimizes the squared Frobenius distance between `W Wᵀ` and the identity matrix, discouraging correlated output filters or attention heads:
 
 ```python
