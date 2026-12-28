@@ -257,6 +257,69 @@ def barlow_twins_loss(
     return diagonal + float(redundancy_weight) * off_diagonal
 
 
+def vicreg_loss(
+    first_view: Sequence[Sequence[float]],
+    second_view: Sequence[Sequence[float]],
+    *,
+    invariance_weight: float = 25.0,
+    variance_weight: float = 25.0,
+    covariance_weight: float = 1.0,
+    variance_target: float = 1.0,
+    epsilon: float = 1e-4,
+) -> float:
+    """Return VICReg's invariance, variance, and covariance objective.
+
+    The invariance term aligns paired views, the variance hinge prevents
+    collapsed feature dimensions, and the covariance term discourages
+    redundant dimensions without requiring negative samples.
+    """
+    first = _vectors(first_view)
+    second = _vectors(second_view)
+    if len(first) != len(second) or len(first) < 2:
+        raise ValueError("views must have the same batch size of at least two")
+    width = len(first[0])
+    if len(second[0]) != width:
+        raise ValueError("views must have the same embedding dimension")
+    for name, value in (
+        ("invariance_weight", invariance_weight),
+        ("variance_weight", variance_weight),
+        ("covariance_weight", covariance_weight),
+    ):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise TypeError(f"{name} must be a non-negative number")
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f"{name} must be a non-negative number")
+    if isinstance(variance_target, bool) or not isinstance(variance_target, (int, float)):
+        raise TypeError("variance_target must be positive")
+    if not math.isfinite(variance_target) or variance_target <= 0:
+        raise ValueError("variance_target must be positive and finite")
+    if isinstance(epsilon, bool) or not isinstance(epsilon, (int, float)):
+        raise TypeError("epsilon must be positive")
+    if not math.isfinite(epsilon) or epsilon <= 0:
+        raise ValueError("epsilon must be positive and finite")
+    means = [
+        [sum(row[index] for row in view) / len(view) for index in range(width)]
+        for view in (first, second)
+    ]
+    centered = [
+        [[row[index] - means[view_index][index] for index in range(width)] for row in view]
+        for view_index, view in enumerate((first, second))
+    ]
+    invariance = sum((left - right) ** 2 for row_a, row_b in zip(first, second) for left, right in zip(row_a, row_b)) / (len(first) * width)
+    variance = 0.0
+    covariance = 0.0
+    for view in centered:
+        standard_deviations = [math.sqrt(sum(row[index] ** 2 for row in view) / len(view) + epsilon) for index in range(width)]
+        variance += sum(max(0.0, float(variance_target) - deviation) for deviation in standard_deviations) / width
+        covariance_matrix = [[sum(row[left] * row[right] for row in view) / len(view) for right in range(width)] for left in range(width)]
+        covariance += sum(covariance_matrix[left][right] ** 2 for left in range(width) for right in range(width) if left != right) / width
+    variance /= 2.0
+    covariance /= 2.0
+    return (float(invariance_weight) * invariance
+            + float(variance_weight) * variance
+            + float(covariance_weight) * covariance)
+
+
 def pairwise_distance_matrix(
     embeddings: Sequence[Sequence[float]], *, squared: bool = False
 ) -> list[list[float]]:
@@ -296,4 +359,5 @@ __all__ = [
     "pairwise_distance_matrix",
     "supervised_contrastive_loss",
     "triplet_margin_loss",
+    "vicreg_loss",
 ]

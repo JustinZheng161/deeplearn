@@ -8,6 +8,7 @@ from deeplearn_utils import (
     info_nce_loss,
     pairwise_distance_matrix,
     triplet_margin_loss,
+    vicreg_loss,
 )
 
 
@@ -28,6 +29,33 @@ def test_barlow_twins_validates_batch_dimensions_and_hyperparameters():
         barlow_twins_loss([[1, 0], [0, 1]], [[1, 0], [0, 1]], redundancy_weight=-1)
     with pytest.raises(ValueError, match="positive"):
         barlow_twins_loss([[1, 0], [0, 1]], [[1, 0], [0, 1]], epsilon=0)
+
+
+def test_vicreg_separates_alignment_and_variance_collapse():
+    views = [[1, 0], [0, 1], [-1, 0], [0, -1]]
+    collapsed = [[2, 2], [2, 2], [2, 2], [2, 2]]
+    assert vicreg_loss(views, views, variance_weight=0, covariance_weight=0) == pytest.approx(0.0)
+    assert vicreg_loss(views, views) < vicreg_loss(collapsed, collapsed)
+    assert vicreg_loss(
+        views,
+        [[1.1, 0], [0, 1], [-1, 0], [0, -1]],
+        variance_weight=0,
+        covariance_weight=0,
+    ) > vicreg_loss(views, views, variance_weight=0, covariance_weight=0)
+
+
+def test_vicreg_validates_batch_dimensions_and_hyperparameters():
+    views = [[1, 0], [0, 1]]
+    with pytest.raises(ValueError, match="at least two"):
+        vicreg_loss([[1, 0]], [[1, 0]])
+    with pytest.raises(ValueError, match="same embedding dimension"):
+        vicreg_loss(views, [[1], [0]])
+    with pytest.raises(ValueError, match="non-negative"):
+        vicreg_loss(views, views, covariance_weight=-1)
+    with pytest.raises(ValueError, match="positive"):
+        vicreg_loss(views, views, variance_target=0)
+    with pytest.raises(ValueError, match="positive"):
+        vicreg_loss(views, views, epsilon=0)
 
 
 def test_pairwise_distance_matrix_is_symmetric():

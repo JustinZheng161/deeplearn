@@ -552,6 +552,19 @@ from deeplearn_utils import barlow_twins_loss
 loss = barlow_twins_loss(view_one_embeddings, view_two_embeddings, redundancy_weight=0.005)
 ```
 
+## VICReg representation learning
+
+`vicreg_loss` combines three complementary terms for two augmented views: mean-squared
+invariance between paired embeddings, a variance hinge that prevents collapsed features,
+and an off-diagonal covariance penalty that reduces redundancy. It works directly with
+rectangular Python lists:
+
+```python
+from deeplearn_utils import vicreg_loss
+
+loss = vicreg_loss(view_one_embeddings, view_two_embeddings, variance_target=1.0)
+```
+
 ## Supervised contrastive learning
 
 `supervised_contrastive_loss` uses same-label embeddings as positive pairs and all other examples as negatives, making it suitable for representation learning with multiple labeled views per class:
