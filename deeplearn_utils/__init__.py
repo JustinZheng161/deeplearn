@@ -98,6 +98,7 @@ from .uncertainty import (
 )
 from .metric_learning import barlow_twins_loss, batch_hard_triplet_loss, contrastive_loss, cosine_embedding_loss, pairwise_distance_matrix, triplet_margin_loss, vicreg_loss
 from .sequences import causal_mask, pad_sequences, sliding_windows, temporal_split
+from .optimal_transport import sinkhorn_normalize
 from .regularization import clip_vector_norm, elastic_net_penalty, gradient_penalty, l1_penalty, l2_penalty, orthogonal_penalty, spectral_normalize_matrix, weight_decay_update
 from .optimizers import AdaGrad, Adam, Lion, NAdam, RAdam, SAM, SGD
 from .lookahead import Lookahead
@@ -323,6 +324,7 @@ __all__ = [
     "pad_sequences",
     "sliding_windows",
     "temporal_split",
+    "sinkhorn_normalize",
     "clip_vector_norm",
     "elastic_net_penalty",
     "gradient_penalty",
