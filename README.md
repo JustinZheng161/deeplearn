@@ -225,6 +225,18 @@ from deeplearn_utils import balanced_softmax_loss_batch
 loss = balanced_softmax_loss_batch(labels, logits, class_counts=[1200, 240, 30])
 ```
 
+For an alternative that keeps the ordinary softmax normalization, use
+`class_balanced_focal_loss_batch`. It weights each class by its effective sample
+count and then applies focal modulation to emphasize difficult examples:
+
+```python
+from deeplearn_utils import class_balanced_focal_loss_batch
+
+loss = class_balanced_focal_loss_batch(
+    labels, logits, class_counts=[1200, 240, 30], beta=0.9999, gamma=2.0
+)
+```
+
 ## Retrieval hit rate
 
 `hit_rate_at_k` reports the fraction of queries with at least one relevant result in the first `k` positions, which is useful when a search result needs only one successful match:

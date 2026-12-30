@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from deeplearn_utils import balanced_softmax_loss, balanced_softmax_loss_batch, binary_dice_bce_loss, binary_dice_bce_loss_batch, binary_focal_loss, soft_f1_loss, soft_f1_loss_batch, binary_focal_loss_with_logits, binary_focal_loss_with_logits_batch, dice_coefficient, dice_loss, dice_loss_batch, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_dice_loss, multiclass_dice_loss_batch, multiclass_lovasz_softmax_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
+from deeplearn_utils import balanced_softmax_loss, balanced_softmax_loss_batch, binary_dice_bce_loss, binary_dice_bce_loss_batch, binary_focal_loss, class_balanced_focal_loss, class_balanced_focal_loss_batch, soft_f1_loss, soft_f1_loss_batch, binary_focal_loss_with_logits, binary_focal_loss_with_logits_batch, dice_coefficient, dice_loss, dice_loss_batch, focal_tversky_loss, focal_tversky_loss_batch, lovasz_hinge_loss, multiclass_dice_loss, multiclass_dice_loss_batch, multiclass_lovasz_softmax_loss, multiclass_focal_loss, multiclass_focal_loss_with_logits
 
 
 def test_binary_focal_logits_matches_probability_form():
@@ -70,6 +70,29 @@ def test_balanced_softmax_validates_classes_and_batch_lengths():
         balanced_softmax_loss_batch([0], [[0.0, 0.0], [1.0, 0.0]], [1, 1])
     with pytest.raises(ValueError, match="valid class"):
         balanced_softmax_loss(2, [0.0, 0.0], [1, 1])
+
+
+def test_class_balanced_focal_weights_rare_classes_and_matches_batch_mean():
+    counts = [100, 10, 1]
+    rows = [[0.0, 0.0, 0.0], [2.0, 1.0, 0.0]]
+    labels = [0, 2]
+    expected = sum(
+        class_balanced_focal_loss(label, row, counts) for label, row in zip(labels, rows)
+    ) / 2
+    assert class_balanced_focal_loss_batch(labels, rows, counts) == pytest.approx(expected)
+    assert class_balanced_focal_loss(2, rows[0], counts) > class_balanced_focal_loss(0, rows[0], counts)
+    assert math.isfinite(class_balanced_focal_loss(2, [1000.0, 0.0, -1000.0], counts))
+
+
+def test_class_balanced_focal_validates_counts_and_hyperparameters():
+    with pytest.raises(ValueError, match="positive integers"):
+        class_balanced_focal_loss(0, [0.0, 0.0], [1, 0])
+    with pytest.raises(ValueError, match="interval"):
+        class_balanced_focal_loss(0, [0.0, 0.0], [1, 1], beta=1)
+    with pytest.raises(ValueError, match="gamma"):
+        class_balanced_focal_loss(0, [0.0, 0.0], [1, 1], gamma=-1)
+    with pytest.raises(ValueError, match="same non-zero length"):
+        class_balanced_focal_loss_batch([0], [[0.0, 0.0], [1.0, 0.0]], [1, 1])
 
 
 def test_soft_f1_loss_rewards_perfect_predictions_and_supports_beta():

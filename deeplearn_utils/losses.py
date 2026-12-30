@@ -178,6 +178,71 @@ def balanced_softmax_loss_batch(
     return sum(losses) / len(losses)
 
 
+def class_balanced_focal_loss(
+    target: int,
+    logits: Sequence[float],
+    class_counts: Sequence[int],
+    *,
+    beta: float = 0.9999,
+    gamma: float = 2.0,
+) -> float:
+    """Return class-balanced focal loss for one long-tailed item.
+
+    The effective-number weight gives rarer classes more influence while the
+    focal factor down-weights examples that are already easy to classify.
+    Weights are normalized to have mean one, preserving the usual loss scale.
+    """
+    if isinstance(target, bool) or not isinstance(target, int):
+        raise TypeError("target must be an integer class index")
+    values = list(logits)
+    counts = list(class_counts)
+    if len(values) < 2 or len(values) != len(counts):
+        raise ValueError("logits and class_counts must have the same at least-two length")
+    if target < 0 or target >= len(values):
+        raise ValueError("target must be a valid class index")
+    if any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) for value in values):
+        raise ValueError("logits must contain finite numbers")
+    if any(isinstance(count, bool) or not isinstance(count, int) or count <= 0 for count in counts):
+        raise ValueError("class_counts must contain positive integers")
+    if isinstance(beta, bool) or not isinstance(beta, (int, float)) or not math.isfinite(beta) or not 0 <= beta < 1:
+        raise ValueError("beta must be in the interval [0, 1)")
+    if isinstance(gamma, bool) or not isinstance(gamma, (int, float)) or not math.isfinite(gamma) or gamma < 0:
+        raise ValueError("gamma must be a finite non-negative number")
+    beta = float(beta)
+    effective_weights = [
+        1.0 if beta == 0 else (1.0 - beta) / (1.0 - beta ** count)
+        for count in counts
+    ]
+    mean_weight = sum(effective_weights) / len(effective_weights)
+    weight = effective_weights[target] / mean_weight
+    maximum = max(values)
+    log_normalizer = maximum + math.log(sum(math.exp(value - maximum) for value in values))
+    log_probability = float(values[target]) - log_normalizer
+    probability = math.exp(log_probability)
+    return -weight * (1.0 - probability) ** float(gamma) * log_probability
+
+
+def class_balanced_focal_loss_batch(
+    targets: Sequence[int],
+    logits: Sequence[Sequence[float]],
+    class_counts: Sequence[int],
+    *,
+    beta: float = 0.9999,
+    gamma: float = 2.0,
+) -> float:
+    """Return the mean class-balanced focal loss across a batch."""
+    if isinstance(targets, (str, bytes)) or isinstance(logits, (str, bytes)):
+        raise TypeError("targets and logits must be sequences")
+    labels, rows = list(targets), list(logits)
+    if not labels or len(labels) != len(rows):
+        raise ValueError("targets and logits must have the same non-zero length")
+    losses = [
+        class_balanced_focal_loss(target, row, class_counts, beta=beta, gamma=gamma)
+        for target, row in zip(labels, rows)
+    ]
+    return sum(losses) / len(losses)
+
+
 def multiclass_dice_loss(
     targets: Sequence[int],
     probabilities: Sequence[Sequence[float]],
@@ -602,6 +667,8 @@ __all__ = [
     "binary_focal_loss",
     "balanced_softmax_loss",
     "balanced_softmax_loss_batch",
+    "class_balanced_focal_loss",
+    "class_balanced_focal_loss_batch",
     "binary_focal_loss_with_logits",
     "binary_focal_loss_with_logits_batch",
     "dice_coefficient",

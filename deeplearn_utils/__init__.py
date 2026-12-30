@@ -65,6 +65,8 @@ from .history import BestMetric, EpochRecord, MetricHistory
 from .losses import (
     balanced_softmax_loss,
     balanced_softmax_loss_batch,
+    class_balanced_focal_loss,
+    class_balanced_focal_loss_batch,
     binary_dice_bce_loss,
     soft_f1_loss,
     soft_f1_loss_batch,
@@ -284,6 +286,8 @@ __all__ = [
     "binary_focal_loss",
     "balanced_softmax_loss",
     "balanced_softmax_loss_batch",
+    "class_balanced_focal_loss",
+    "class_balanced_focal_loss_batch",
     "binary_focal_loss_with_logits",
     "binary_focal_loss_with_logits_batch",
     "dice_coefficient",
