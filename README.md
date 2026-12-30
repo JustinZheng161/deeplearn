@@ -886,6 +886,16 @@ for summary in summaries:
     print(summary.predictive_entropy, summary.mutual_information)
 ```
 
+## Sinkhorn soft matching
+
+`sinkhorn_normalize` converts a similarity matrix into an approximately balanced transport plan by alternating row and column scaling. It is useful for soft assignment, optimal-transport losses, and self-supervised alignment:
+
+```python
+from deeplearn_utils import sinkhorn_normalize
+
+plan = sinkhorn_normalize(similarity_scores, temperature=0.1, iterations=50)
+```
+
 ## Metric learning
 
 For embedding models, `contrastive_loss` and `triplet_margin_loss` provide pairwise and triplet objectives. `batch_hard_triplet_loss` mines the hardest valid positive and negative in a batch, while `pairwise_distance_matrix` is useful for diagnostics. `info_nce_loss` treats aligned query/key rows as positives and the other rows in the batch as negatives; its default symmetric mode trains both retrieval directions:
