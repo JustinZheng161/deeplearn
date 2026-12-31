@@ -7,7 +7,26 @@ from deeplearn_utils import (
     RunningAverage,
     batch_indices,
     iter_minibatches,
+    gradient_reversal,
 )
+
+
+def test_gradient_reversal_flips_and_scales_gradients_without_mutation():
+    gradients = [[1.0, -2.0], []]
+    original = [row[:] for row in gradients]
+    assert gradient_reversal(gradients, coefficient=0.5) == [[-0.5, 1.0], []]
+    assert gradients == original
+
+
+def test_gradient_reversal_validates_coefficient_and_values():
+    with pytest.raises(ValueError, match="empty"):
+        gradient_reversal([])
+    with pytest.raises(ValueError, match="non-negative"):
+        gradient_reversal([[1.0]], coefficient=-1)
+    with pytest.raises(TypeError, match="numbers"):
+        gradient_reversal([["bad"]])
+    with pytest.raises(ValueError, match="finite"):
+        gradient_reversal([[float("inf")]])
 
 
 def test_stochastic_weight_average_tracks_snapshots_without_aliasing():

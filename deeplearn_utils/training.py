@@ -66,6 +66,40 @@ def iter_minibatches(
         yield ([features[index] for index in indices], [targets[index] for index in indices])
 
 
+def gradient_reversal(
+    gradients: Sequence[Sequence[float]], *, coefficient: float = 1.0
+) -> list[list[float]]:
+    """Reverse and scale gradients for domain-adversarial training.
+
+    A gradient-reversal layer is the identity in the forward pass and
+    multiplies backward gradients by ``-coefficient``. This sequence helper
+    exposes that backward operation for custom or framework-backed loops.
+    """
+    if isinstance(gradients, (str, bytes)):
+        raise TypeError("gradients must be a sequence of vectors")
+    try:
+        rows = [list(row) for row in gradients]
+    except TypeError as exc:
+        raise TypeError("gradients must be a sequence of vectors") from exc
+    if not rows:
+        raise ValueError("gradients must not be empty")
+    if isinstance(coefficient, bool) or not isinstance(coefficient, (int, float)):
+        raise TypeError("coefficient must be a number")
+    if not math.isfinite(coefficient) or coefficient < 0:
+        raise ValueError("coefficient must be finite and non-negative")
+    result = []
+    for row in rows:
+        reversed_row = []
+        for value in row:
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise TypeError("gradients must contain numbers")
+            if not math.isfinite(value):
+                raise ValueError("gradients must contain finite values")
+            reversed_row.append(-float(coefficient) * float(value))
+        result.append(reversed_row)
+    return result
+
+
 def centralize_gradients(gradients: Sequence[Sequence[float]]) -> list[list[float]]:
     """Subtract each gradient row's mean while preserving its shape.
 
@@ -414,6 +448,7 @@ __all__ = [
     "RunningAverage",
     "batch_indices",
     "centralize_gradients",
+    "gradient_reversal",
     "clip_by_value",
     "iter_minibatches",
 ]

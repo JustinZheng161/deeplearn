@@ -128,7 +128,7 @@ from .sequences import lengths_to_padding_mask
 from .regularization import group_lasso_penalty
 from .normalization import group_norm
 from .optimizers import RMSprop
-from .training import ParameterEMA
+from .training import ParameterEMA, gradient_reversal
 from .validation import (
     bootstrap_mean_interval,
     fold_class_counts,
@@ -215,6 +215,7 @@ __all__ = [
     "group_norm",
     "RMSprop",
     "ParameterEMA",
+    "gradient_reversal",
     "StochasticWeightAverage",
     "MinMaxScaler",
     "RobustScaler",
