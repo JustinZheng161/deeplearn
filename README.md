@@ -197,6 +197,16 @@ from deeplearn_utils import multi_head_attention
 output, weights = multi_head_attention(queries, keys, values, heads=4, mask=mask)
 ```
 
+## Gradient reversal
+
+`gradient_reversal` exposes the backward operation of a gradient-reversal layer: it multiplies gradients by `-coefficient` while leaving the forward representation unchanged. This is useful for domain-adversarial neural networks and framework-backed custom training loops:
+
+```python
+from deeplearn_utils import gradient_reversal
+
+reversed_gradients = gradient_reversal(domain_gradients, coefficient=1.0)
+```
+
 ## Gradient centralization
 
 `centralize_gradients` subtracts the mean from each gradient vector without mutating the input, providing a lightweight optimization-stability step before clipping or applying an optimizer:
