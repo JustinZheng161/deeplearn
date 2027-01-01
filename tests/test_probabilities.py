@@ -11,6 +11,8 @@ from deeplearn_utils import (
     gumbel_softmax_batch,
     categorical_cross_entropy_with_logits,
     categorical_cross_entropy_with_logits_batch,
+    jensen_shannon_divergence,
+    jensen_shannon_divergence_batch,
     label_smoothed_cross_entropy_with_logits,
     label_smoothed_cross_entropy_with_logits_batch,
     kl_divergence,
@@ -150,6 +152,34 @@ def test_kl_divergence_validates_distributions_and_epsilon():
         kl_divergence([0.5, 0.4], [0.5, 0.5])
     with pytest.raises(ValueError):
         kl_divergence([1.0, 0.0], [1.0, 0.0], epsilon=0)
+
+
+def test_jensen_shannon_divergence_is_symmetric_and_bounded():
+    first = [1.0, 0.0]
+    second = [0.0, 1.0]
+    assert jensen_shannon_divergence(first, first) == pytest.approx(0.0)
+    assert jensen_shannon_divergence(first, second) == pytest.approx(math.log(2))
+    assert jensen_shannon_divergence(first, second) == pytest.approx(
+        jensen_shannon_divergence(second, first)
+    )
+    assert 0.0 <= jensen_shannon_divergence([0.8, 0.2], [0.5, 0.5]) <= math.log(2)
+    assert jensen_shannon_divergence_batch(
+        [first, [0.8, 0.2]], [second, [0.5, 0.5]]
+    ) == pytest.approx(
+        (jensen_shannon_divergence(first, second)
+         + jensen_shannon_divergence([0.8, 0.2], [0.5, 0.5])) / 2
+    )
+
+
+def test_jensen_shannon_divergence_validates_lengths_and_distributions():
+    with pytest.raises(ValueError, match="same length"):
+        jensen_shannon_divergence([1.0], [0.5, 0.5])
+    with pytest.raises(ValueError, match="sum to one"):
+        jensen_shannon_divergence([0.7, 0.2], [0.5, 0.5])
+    with pytest.raises(ValueError, match="between zero and one half"):
+        jensen_shannon_divergence([1.0, 0.0], [0.0, 1.0], epsilon=0.5)
+    with pytest.raises(ValueError, match="non-zero batch size"):
+        jensen_shannon_divergence_batch([], [])
 
 
 def test_binary_cross_entropy_with_logits_matches_probability_form():

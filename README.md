@@ -345,6 +345,16 @@ from deeplearn_utils import kl_divergence
 loss = kl_divergence(teacher_probabilities, student_probabilities)
 ```
 
+For a symmetric and bounded alternative, `jensen_shannon_divergence` compares both
+distributions to their midpoint. It is useful for measuring ensemble disagreement
+without making either model the designated reference:
+
+```python
+from deeplearn_utils import jensen_shannon_divergence
+
+disagreement = jensen_shannon_divergence(model_a_probabilities, model_b_probabilities)
+```
+
 ## Classification losses
 
 `categorical_cross_entropy` and `categorical_cross_entropy_batch` evaluate normalized hard or soft target distributions with stable probability clipping. They work directly with the output of `label_smoothed_targets`:

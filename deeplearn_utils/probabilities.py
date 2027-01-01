@@ -279,6 +279,45 @@ def kl_divergence(
     )
 
 
+def jensen_shannon_divergence(
+    first: Sequence[float], second: Sequence[float], *, epsilon: float = 1e-15
+) -> float:
+    """Return the symmetric, finite Jensen-Shannon divergence.
+
+    The midpoint distribution makes this useful for comparing teacher and
+    student predictions or averaging disagreement across ensemble members.
+    Unlike one-way KL, swapping the two inputs leaves the result unchanged.
+    """
+    first_values = _values(first, "first")
+    second_values = _values(second, "second")
+    if len(first_values) != len(second_values):
+        raise ValueError("first and second must have the same length")
+    midpoint = [(left + right) / 2.0 for left, right in zip(first_values, second_values)]
+    return 0.5 * (
+        kl_divergence(first_values, midpoint, epsilon=epsilon)
+        + kl_divergence(second_values, midpoint, epsilon=epsilon)
+    )
+
+
+def jensen_shannon_divergence_batch(
+    first: Sequence[Sequence[float]],
+    second: Sequence[Sequence[float]],
+    *,
+    epsilon: float = 1e-15,
+) -> float:
+    """Return the mean Jensen-Shannon divergence over paired distributions."""
+    if isinstance(first, (str, bytes)) or isinstance(second, (str, bytes)):
+        raise TypeError("first and second must be sequences of distributions")
+    first_rows, second_rows = list(first), list(second)
+    if not first_rows or len(first_rows) != len(second_rows):
+        raise ValueError("first and second must have the same non-zero batch size")
+    divergences = [
+        jensen_shannon_divergence(left, right, epsilon=epsilon)
+        for left, right in zip(first_rows, second_rows)
+    ]
+    return sum(divergences) / len(divergences)
+
+
 def categorical_cross_entropy_with_logits(
     target: Sequence[float], logits: Sequence[float]
 ) -> float:
@@ -448,6 +487,8 @@ __all__ = [
     "categorical_cross_entropy_with_logits",
     "categorical_cross_entropy_batch",
     "categorical_entropy",
+    "jensen_shannon_divergence",
+    "jensen_shannon_divergence_batch",
     "kl_divergence",
     "log_softmax",
     "sigmoid",
