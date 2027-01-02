@@ -7,6 +7,7 @@ from deeplearn_utils import (
     cosine_embedding_loss,
     info_nce_loss,
     pairwise_distance_matrix,
+    prototypical_loss,
     triplet_margin_loss,
     vicreg_loss,
 )
@@ -56,6 +57,25 @@ def test_vicreg_validates_batch_dimensions_and_hyperparameters():
         vicreg_loss(views, views, variance_target=0)
     with pytest.raises(ValueError, match="positive"):
         vicreg_loss(views, views, epsilon=0)
+
+
+def test_prototypical_loss_rewards_queries_near_their_class_prototypes():
+    support = [[0, 0], [0.2, 0], [3, 3], [3.2, 3]]
+    labels = ["left", "left", "right", "right"]
+    queries = [[0.1, 0.1], [3.1, 3.0]]
+    assert prototypical_loss(support, labels, queries, ["left", "right"]) < 0.1
+    assert prototypical_loss(support, labels, queries, ["right", "left"]) > 1.0
+
+
+def test_prototypical_loss_validates_episode_structure():
+    with pytest.raises(ValueError, match="at least two"):
+        prototypical_loss([[0, 0], [0.1, 0]], [0, 0], [[0, 0]], [0])
+    with pytest.raises(ValueError, match="support set"):
+        prototypical_loss([[0, 0], [1, 0]], [0, 1], [[0, 0]], [2])
+    with pytest.raises(ValueError, match="same dimension"):
+        prototypical_loss([[0, 0], [1, 0]], [0, 1], [[0]], [0])
+    with pytest.raises(ValueError, match="same non-empty length"):
+        prototypical_loss([[0, 0]], [], [[0, 0]], [0])
 
 
 def test_pairwise_distance_matrix_is_symmetric():

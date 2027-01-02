@@ -906,6 +906,16 @@ for summary in summaries:
     print(summary.predictive_entropy, summary.mutual_information)
 ```
 
+## Prototypical few-shot loss
+
+`prototypical_loss` builds one prototype per support-set class and scores query examples by negative distance to those prototypes. It trains few-shot embeddings without adding a classifier head:
+
+```python
+from deeplearn_utils import prototypical_loss
+
+loss = prototypical_loss(support_embeddings, support_labels, query_embeddings, query_labels)
+```
+
 ## Sinkhorn soft matching
 
 `sinkhorn_normalize` converts a similarity matrix into an approximately balanced transport plan by alternating row and column scaling. It is useful for soft assignment, optimal-transport losses, and self-supervised alignment:

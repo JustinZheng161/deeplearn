@@ -320,6 +320,52 @@ def vicreg_loss(
             + float(covariance_weight) * covariance)
 
 
+def prototypical_loss(
+    support_embeddings: Sequence[Sequence[float]],
+    support_labels: Sequence[object],
+    query_embeddings: Sequence[Sequence[float]],
+    query_labels: Sequence[object],
+    *,
+    squared: bool = True,
+) -> float:
+    """Return episodic classification loss from support-set class prototypes.
+
+    Each prototype is the mean support embedding for a class. Query logits are
+    negative distances to those prototypes, so the loss can train few-shot
+    embedding models without requiring a classifier head.
+    """
+    support = _vectors(support_embeddings)
+    query = _vectors(query_embeddings)
+    support_targets = list(support_labels)
+    query_targets = list(query_labels)
+    if len(support) != len(support_targets) or not support_targets:
+        raise ValueError("support embeddings and labels must have the same non-empty length")
+    if len(query) != len(query_targets) or not query_targets:
+        raise ValueError("query embeddings and labels must have the same non-empty length")
+    if len(support[0]) != len(query[0]):
+        raise ValueError("support and query embeddings must have the same dimension")
+    classes = list(dict.fromkeys(support_targets))
+    if len(classes) < 2:
+        raise ValueError("support set must contain at least two classes")
+    if any(label not in classes for label in query_targets):
+        raise ValueError("query labels must appear in the support set")
+    prototypes = {
+        label: [
+            sum(row[index] for row, target in zip(support, support_targets) if target == label)
+            / support_targets.count(label)
+            for index in range(len(support[0]))
+        ]
+        for label in classes
+    }
+    losses = []
+    for embedding, target in zip(query, query_targets):
+        logits = [-_distance(embedding, prototypes[label], squared=squared) for label in classes]
+        maximum = max(logits)
+        normalizer = maximum + math.log(sum(math.exp(value - maximum) for value in logits))
+        losses.append(normalizer - logits[classes.index(target)])
+    return sum(losses) / len(losses)
+
+
 def pairwise_distance_matrix(
     embeddings: Sequence[Sequence[float]], *, squared: bool = False
 ) -> list[list[float]]:
@@ -357,6 +403,7 @@ __all__ = [
     "cosine_embedding_loss",
     "info_nce_loss",
     "pairwise_distance_matrix",
+    "prototypical_loss",
     "supervised_contrastive_loss",
     "triplet_margin_loss",
     "vicreg_loss",

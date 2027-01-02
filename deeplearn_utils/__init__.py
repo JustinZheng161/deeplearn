@@ -98,7 +98,7 @@ from .uncertainty import (
     summarize_ensemble,
     variation_ratio,
 )
-from .metric_learning import barlow_twins_loss, batch_hard_triplet_loss, contrastive_loss, cosine_embedding_loss, pairwise_distance_matrix, triplet_margin_loss, vicreg_loss
+from .metric_learning import barlow_twins_loss, batch_hard_triplet_loss, contrastive_loss, cosine_embedding_loss, pairwise_distance_matrix, prototypical_loss, triplet_margin_loss, vicreg_loss
 from .sequences import causal_mask, pad_sequences, sliding_windows, temporal_split
 from .optimal_transport import sinkhorn_normalize
 from .regularization import clip_vector_norm, elastic_net_penalty, gradient_penalty, l1_penalty, l2_penalty, orthogonal_penalty, spectral_normalize_matrix, weight_decay_update
@@ -327,6 +327,7 @@ __all__ = [
     "cosine_embedding_loss",
     "info_nce_loss",
     "pairwise_distance_matrix",
+    "prototypical_loss",
     "triplet_margin_loss",
     "vicreg_loss",
     "causal_mask",
